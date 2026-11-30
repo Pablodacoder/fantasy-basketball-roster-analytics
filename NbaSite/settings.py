@@ -140,7 +140,7 @@ from dotenv import load_dotenv #Added
 
 load_dotenv(BASE_DIR / ".env") 
 
-SECRET_KEY = os.environ
+SECRET_KEY = os.environ.get("SECRET_KEY", SECRET_KEY)
 
 INSTALLED_APPS += ["accounts", "nba", "league"]
 
@@ -161,7 +161,7 @@ PASSWORD_HASHERS = [
 
 SESSION_COOKIE_AGE = 1800            # 30 minutes (S9.2)
 SESSION_SAVE_EVERY_REQUEST = True    # resets the timer on activity
-PASSWORD_RESET_TIMEOUT = 3600.       # 1 hour (S9.4)
+PASSWORD_RESET_TIMEOUT = 3600       # 1 hour (S9.4)
 
 # Data and engine tracking (Milestone 1)
 TIME_ZONE = "America/New_York"
@@ -174,3 +174,12 @@ LOGGING = {
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "loggers": {"nba": {"handlers": ["console"], "level": "INFO"}},
 }
+
+# Accounts: log in with email, and where to go after login/logout
+AUTHENTICATION_BACKENDS = [
+    "accounts.backends.EmailBackend",              # log in with email (your backends.py)
+    "django.contrib.auth.backends.ModelBackend",   # keeps /admin login by username working
+]
+LOGIN_URL = "accounts:login"          # where @login_required sends logged-out users
+LOGIN_REDIRECT_URL = "home"           # where to go after logging in
+LOGOUT_REDIRECT_URL = "home"          # where to go after logging out

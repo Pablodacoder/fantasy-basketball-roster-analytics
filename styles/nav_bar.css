@@ -29,3 +29,17 @@ nav a {
   background-color: darkslategray;
   border: 1px solid black;
 }
+/* Account items in the nav bar: "Hi, name" and the Log out button */
+nav .nav-link {
+  color: beige;
+  padding: 10px;
+  margin: 5px;
+}
+
+nav button.nav-link {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
