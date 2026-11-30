@@ -81,7 +81,9 @@ class TakenPlayer(models.Model):
         ]
         
 class RosterList(models.Model):
-    #owner = models.ForeignKey(User, on_delete=models.CASCADE)
+       # Who this roster belongs to. null=True so rosters made before accounts existed don't break.
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                              related_name="roster_lists", null=True, blank=True)
     name = models.CharField(max_length=50)
     PG = models.ForeignKey(Player, related_name="roster_PG", on_delete=models.SET_DEFAULT, null=True, default=None)
     SG = models.ForeignKey(Player, related_name="roster_SG", on_delete=models.SET_DEFAULT, null=True, default=None)

@@ -6,6 +6,7 @@ from nba.models import Player, Injury
 from league.models import PlayerList, RosterList
 from trade_analyzer.fiveStarMap import evaluate_trade_differential
 from .trade_stats import CATEGORY_LABELS, NotEnoughGames, side_baseline, build_results
+from django.contrib.auth.decorators import login_required
 
 MAX_PLAYERS_PER_SIDE = 4  # change to 5 if the group decides to
 
@@ -13,34 +14,33 @@ MAX_PLAYERS_PER_SIDE = 4  # change to 5 if the group decides to
 def home(request):
     return render(request, 'index.html')
 
+@login_required
 def roster_select(request):
-    context = {"roster_list": RosterList.objects.all()}
-    
+    """List the logged-in user's rosters, and create new ones for them."""
     if request.method == "POST":
-        print(request.POST)
-        roster_name = request.POST['roster_name']
-        if roster_name != "":
-            print(f"Creating: {roster_name}")
-            RosterList.objects.create(name=roster_name)
-            context = {"roster_list": list(RosterList.objects.all())}
-    
+        roster_name = request.POST.get("roster_name", "").strip()
+        if roster_name:
+            RosterList.objects.create(name=roster_name, owner=request.user)
+
+    context = {"roster_list": RosterList.objects.filter(owner=request.user)}
     return render(request, "roster_select.html", context)
 
+@login_required
 def roster(request, r_id):
     template = 'roster.html'
     pl = list(PlayerList.objects.filter(id__is_active=True).values("id_id", "id__full_name", "id__team__abbreviation", "id__positions", "recruited", "id__is_active").order_by("id_id"))
-    
-    roster = get_object_or_404(RosterList, id=r_id)
-    
+    roster = get_object_or_404(RosterList, id=r_id, owner=request.user)
+
     return render(request, template, {"db_pl": pl, "roster": roster})
 
+@login_required
 def update_player(request):
     if request.method == "POST":
         post = request.POST
         print(post)
 
         r_id = int(post.get("form_roster"))
-        roster = get_object_or_404(RosterList, id=r_id)
+        roster = get_object_or_404(RosterList, id=r_id, owner=request.user)
         
         pos = post.get("position")
 
