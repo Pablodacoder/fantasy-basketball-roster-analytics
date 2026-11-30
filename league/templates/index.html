@@ -1,17 +1,21 @@
+{% load static %}
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Home Page</title>
+    <link rel="stylesheet" href="{% static 'nav_bar.css' %}">
 </head>
 <body>
+    {% include "partials/nav_bar.html" with page=request.resolver_match.url_name %}
     <h1>Home Page!</h1>
 
-    <div id="login">
-        Username <input type="text" name="username">
-        Password <input type="text" name="password">
-        <button type="submit">Log in</button>
-    </div>
+    {% if user.is_authenticated %}
+        <p>Welcome back, {{ user.username }}!</p>
+    {% else %}
+        <p><a href="{% url 'accounts:login' %}">Log in</a> or <a href="{% url 'accounts:signup' %}">sign up</a> to save your rosters.</p>
+    {% endif %}
 
     <form action="{% url 'trade' %}">
         <button>Enter site</button>

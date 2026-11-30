@@ -1,0 +1,21 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log in</title>
+    <link rel="stylesheet" href="{% static 'nav_bar.css' %}">
+</head>
+<body>
+    {% include "partials/nav_bar.html" with page=request.resolver_match.url_name %}
+
+    <h2>Log in</h2>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Log in</button>
+    </form>
+    <p><a href="{% url 'accounts:signup' %}">Don't have an account? Sign up</a></p>
+</body>
+</html>

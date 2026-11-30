@@ -15,7 +15,7 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path
+from django.urls import include, path
 
 from league import views
 
@@ -30,7 +30,9 @@ urlpatterns = [
     path('search', views.search, name='search'),
     path('refresh_search', views.refresh_search, name='refresh_search'),
     path('search/<int:p_id>', views.player_details, name='player_details'),
+
+    path('search/<int:p_id>/', views.player_details, name='player_details'),
     
-    
+    path('accounts/', include('accounts.urls')),
     path('admin/', admin.site.urls),
 ]
