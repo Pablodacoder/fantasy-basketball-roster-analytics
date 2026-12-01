@@ -60,8 +60,6 @@ def update_player(request):
             roster.remove_slot(post.get("remove"))
             print(f"Removed from slot {post.get("remove")}")
             
-            
-    
     return redirect("roster", r_id=1) # TODO Change so that it does not trigger a full page refresh
 
 def refresh_list(request):
@@ -96,8 +94,8 @@ def search(request):
     return render(request, template, context)
 
 def refresh_search(request):
-    if request.method == "POST":
-        post = request.POST
+    if request.method == "GET":
+        post = request.GET
         
         name_filter = post['name_filter']
         position_filter = post.get("position_filter", "")
