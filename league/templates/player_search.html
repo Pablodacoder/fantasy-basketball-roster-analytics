@@ -4,7 +4,7 @@
 
 {% block content %}
 <form   hx-get="{% url 'refresh_search' %}"
-        hx-trigger="keyup changed delay:300ms from:input, 
+        hx-trigger="keyup changed delay:100ms from:input, 
                     change from:select, 
                     reset delay:1ms"
         hx-target='#player-list'
