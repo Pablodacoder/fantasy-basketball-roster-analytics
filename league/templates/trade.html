@@ -1,16 +1,8 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Trade Evaluator</title>
-    <link rel="stylesheet" href="{% static 'nav_bar.css' %}">
-</head>
-<body>
-    {% include "partials/nav_bar.html" with page=request.resolver_match.url_name %}
+{% extends "base.html" %}
 
+{% block title %}Trade Evaluator{% endblock %}
 
+{% block content %}
 {# Trade evaluator page. Data comes from the trade view in league/views.py. #}
 <h1>Trade Evaluator</h1>
 
@@ -83,5 +75,4 @@
     </ul>
   {% endif %}
 {% endif %}
-</body>
-</html>
+{% endblock %}
