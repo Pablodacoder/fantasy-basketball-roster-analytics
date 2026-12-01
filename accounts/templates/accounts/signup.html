@@ -1,15 +1,12 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sign up</title>
-    <link rel="stylesheet" href="{% static 'nav_bar.css' %}">
-</head>
-<body>
-    {% include "partials/nav_bar.html" with page=request.resolver_match.url_name %}
+{% extends 'base.html' %}
 
+{% block meta %}
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{% endblock %}
+
+{% block title %}Sign up{% endblock %}
+    
+{% block content %}
     <h2>Create an account</h2>
     <form method="post">
         {% csrf_token %}
@@ -17,5 +14,4 @@
         <button type="submit">Sign up</button>
     </form>
     <p><a href="{% url 'accounts:login' %}">Already have an account? Log in</a></p>
-</body>
-</html>
+{% endblock %}
