@@ -7,7 +7,7 @@ Put this line in head
   <nav class="nav-tabs">
     <a class="nav-link {% if page == 'home' %}active{% endif %}" 
       href="{% url 'home' %}">Home</a>
-    <a class="nav-link {% if page == 'search' %}active{% endif %}" 
+    <a class="nav-link {% if page == 'search' or page == 'player_details' %}active{% endif %}" 
       href="{% url 'search' %}">Search</a>
     <a class="nav-link {% if page == 'trade' %}active{% endif %}" 
       href="{% url 'trade' %}">Trade</a>

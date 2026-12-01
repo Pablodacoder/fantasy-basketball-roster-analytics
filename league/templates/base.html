@@ -1,0 +1,31 @@
+{% load static %}
+{% load django_htmx %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}My App{% endblock %}</title>
+    <!-- Include Bootstrap CSS for easy tab styling -->
+    {% htmx_script %}
+
+    <link rel="stylesheet" href={% static 'nav_bar.css' %}>
+</head>
+<body class="container mt-4">
+    <!-- Tab Navigation -->
+    <header>
+        {% include "partials/nav_bar.html" with page=request.resolver_match.url_name %}
+    </header>
+
+    <!-- Main Content Area -->
+    <div class="tab-content mt-3">
+        {% block content %}
+        
+        {% endblock %}
+    </div>
+
+
+    <footer>
+        <p>Page generated in <!-- PAGE_LOAD_TIME_PLACEHOLDER --></p>
+    </footer>
+</body>
+</html>
