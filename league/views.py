@@ -87,7 +87,7 @@ def search(request):
     template = "player_search.html"
     
     player_list = (Player.objects.filter(is_active=True)
-                    .values("id", "full_name", "team__abbreviation", "positions")
+                    .values("id", "full_name", "team__name", "positions")
                     .order_by("id"))
     context = {"player_list": player_list}
     
@@ -99,13 +99,12 @@ def refresh_search(request):
         
         name_filter = post['name_filter']
         position_filter = post.get("position_filter", "")
-        team_filter = post.get("team_filter", "")
         injury_filter = post.get("injury_filter", "")
         
         player_list = (Player.objects.filter(is_active=True)
-                        .filter(full_name__icontains=name_filter)
+                        .filter(Q(full_name__icontains=name_filter) | Q(team__name__icontains=name_filter))
                         .filter(positions__icontains=position_filter)
-                        .values("id", "full_name", "team__abbreviation", "positions")
+                        .values("id", "full_name", "team__name", "positions")
                         .order_by("id"))
     
     context = {"player_list": player_list}
