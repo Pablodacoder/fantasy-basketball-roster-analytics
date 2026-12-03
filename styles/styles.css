@@ -1,0 +1,12 @@
+body {
+  margin: 0;
+  background-color: white;
+}
+
+main {
+  padding: 1rem 3rem;
+}
+
+.filter {
+  margin: 1rem;
+}
