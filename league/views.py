@@ -2,10 +2,14 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Q
 from django.http import HttpResponse
 from engine import player
-from nba.models import Player, Injury
+from nba.models import Player, Injury, BoxScore
 from league.models import PlayerList, RosterList
 from trade_analyzer.fiveStarMap import evaluate_trade_differential
 from .trade_stats import CATEGORY_LABELS, NotEnoughGames, side_baseline, build_results
+
+import pandas as pd
+import plotly.express as px
+from plotly.offline import plot
 
 MAX_PLAYERS_PER_SIDE = 4  # change to 5 if the group decides to
 
@@ -112,9 +116,26 @@ def refresh_search(request):
 
 def player_details(request, p_id):
     p = get_object_or_404(Player, id=p_id)
-    print(f"Requesting {p}")
-    p_name = p.full_name
-    return render(request, "player_details.html", {"player": p})
+    
+    box_scores = BoxScore.objects.filter(player=p).filter(game__game_date__gte="2026-10-01").values(
+        'game__game_date', 'minutes', 'pts', 'reb', 'ast', 'stl', 'blk'
+    )
+    
+    columns = ['date', 'minutes', 'pts', 'reb', 'ast', 'stl', 'blk']
+    
+    box_score_df = pd.DataFrame.from_records(box_scores).sort_values(by="game__game_date")
+    box_score_df.columns = columns # Renames columns
+    box_score_df['minutes'] = box_score_df["minutes"].astype(float) # Converts Decimal to float
+    
+    fig = px.line(box_score_df, x='date', y=columns[1:])
+    plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
+    
+    context = { "player": p, 
+                "box_scores": box_scores, 
+                "plot_div": plot_div
+                }
+    
+    return render(request, "player_details.html", context)
 
 
 def trade(request):

@@ -4,4 +4,12 @@
 
 {% block content %}
 <h1>Detailed stats for {{player.full_name}}</h1>
+
+{{ plot_div|safe }}
+
+<ul>
+{% for score in box_scores %}
+    <li>{{score}}</li>
+{% endfor%}
+</ul>
 {% endblock %}
