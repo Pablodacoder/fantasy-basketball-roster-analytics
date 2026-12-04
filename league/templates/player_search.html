@@ -12,7 +12,7 @@
     {% include "partials/search_filter.html" %}
 </form>
 
-<div id="player-list" class="player-container" style="height: 400px; width: 50%; border: 1px solid blue; overflow-y: auto;">
+<div id="player-list" class="player-container search-results">
     {% include "partials/search_list.html" with player_list=player_list %}
 </div>
 {% endblock %}

@@ -1,23 +1,24 @@
 {% extends "base.html" %}
 
-{% block title %}My App{% endblock %}
+{% block title %}{{ roster.name }} Roster{% endblock %}
 
 {% block content %}
-    <form   hx-post="{% url 'refresh_list' %}"
+    {# Filters re-run after typing stops. "#roster-filters" keeps a row's position dropdown from triggering them. #}
+    <form   id="roster-filters"
+            hx-post="{% url 'refresh_list' %}"
+            hx-trigger="input changed delay:300ms from:#roster-filters input,
+                        change from:#roster-filters select,
+                        reset delay:1ms"
             hx-target='#player-list'
             hx-swap='innerHTML'>
-        {% csrf_token %}
+        <input type="hidden" name="form_roster" value="{{ roster.id }}">
         {% include "partials/search_filter.html" %}
     </form>
 
     <a href="{% url 'roster_select' %}">Back</a>
 
-    <div class="main-area" style="display: flex; width: 1000px">
-        <div id="player-list" class="player-container" style="height: 400px; width: 50%; border: 1px solid blue; overflow-y: auto;">
-            {% include "partials/player_list.html" with player_list=db_pl roster=roster %}
-        </div>
-
-        {% include "partials/roster_list.html" with roster_list=roster %}
-        
+    {# Add/Remove swap everything in here, so the list and the roster always agree #}
+    <div id="roster-area">
+        {% include "partials/roster_area.html" with player_list=db_pl roster=roster %}
     </div>
 {% endblock %}

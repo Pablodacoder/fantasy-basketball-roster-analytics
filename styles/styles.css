@@ -33,7 +33,7 @@ footer {
   color: #777;
 }
 
-/* Phone screens (375px wide): let the navigation bar wrap */
+/* Phone screens (375px wide):let the nav bar wrap */
 @media (max-width: 600px) {
   main, footer, .warning-banner {
     padding-left: 1rem;
@@ -51,7 +51,38 @@ footer {
     margin: 0.5rem;
   }
   nav a, nav .nav-link {
-    white-space: nowrap;  /* keeps Log in on one line */
+    white-space: nowrap;  /* keeps "Log in" on one line */
     margin: 2px;
   }
+}
+
+/* Roster page: player list and roster side by side, stacked on phones */
+.roster-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.roster-layout > * {
+  flex: 1 1 320px;           /* each side at least 320px, sharing the width */
+  border: 1px solid #ccc;
+  padding: 0.5rem;
+}
+.player-container {
+  max-height: 400px;
+  overflow-y: auto;
+}
+.roster-layout table {
+  width: 100%;
+}
+.empty-slot {
+  color: #999;
+}
+/* Search page results: full width on phones */
+.search-results {
+  max-width: 700px;
+  border: 1px solid #ccc;
+  padding: 0.5rem;
+}
+.search-results table {
+  width: 100%;
 }
