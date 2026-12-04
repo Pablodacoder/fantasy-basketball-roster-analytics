@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block title %}Scoring{% endblock %}
+
+{% block content %}
+    <h1>Scoring Settings</h1>
+    <p>Set this up to match your league. Changes save right away and last until you close the browser.</p>
+
+    {# Every control in here sends an HTMX request, and this whole panel gets swapped with the answer #}
+    <div id="scoring-panel">
+        {% include "partials/scoring_panel.html" %}
+    </div>
+{% endblock %}

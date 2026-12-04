@@ -33,7 +33,7 @@ footer {
   color: #777;
 }
 
-/* Phone screens (375px wide):let the nav bar wrap */
+/* Phone screens (375px wide): let the nav bar wrap */
 @media (max-width: 600px) {
   main, footer, .warning-banner {
     padding-left: 1rem;
@@ -51,19 +51,20 @@ footer {
     margin: 0.5rem;
   }
   nav a, nav .nav-link {
-    white-space: nowrap;  /* keeps "Log in" on one line */
+    display: inline-block;  /* wrapped rows don't overlap */
+    white-space: nowrap;    /* keeps "Log in" on one line */
     margin: 2px;
   }
 }
 
-/* Roster page: player list and roster side by side, stacked on phones */
+/* Roster page: player list and roster side by side */
 .roster-layout {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
 }
 .roster-layout > * {
-  flex: 1 1 320px;           /* each side at least 320px, sharing the width */
+  flex: 1 1 320px;           /* each side at least 320px */
   border: 1px solid #ccc;
   padding: 0.5rem;
 }
@@ -77,6 +78,7 @@ footer {
 .empty-slot {
   color: #999;
 }
+
 /* Search page results: full width on phones */
 .search-results {
   max-width: 700px;
@@ -85,4 +87,48 @@ footer {
 }
 .search-results table {
   width: 100%;
+}
+
+/* Scoring page */
+.scoring-section {
+  margin-bottom: 1.5rem;
+}
+.scoring-section h2 {
+  font-size: 1.1rem;
+  margin-bottom: 0.5rem;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.5rem 1rem;
+  max-width: 700px;
+}
+.stat-row label {
+  display: inline-block;
+  width: 3rem;
+  font-weight: bold;
+}
+.stat-row input {
+  width: 5rem;
+}
+.has-error input {
+  border: 2px solid #b00020;
+}
+.field-error {
+  display: block;
+  color: #b00020;
+  font-size: 0.85rem;
+}
+.edited-note {
+  margin: 0 0.5rem;
+  color: #5c4400;
+}
+.category-warning {
+  padding: 0.5rem;
+  background-color: #fff3cd;
+  color: #5c4400;
+}
+.hint {
+  color: #555;
+  font-size: 0.9rem;
 }
