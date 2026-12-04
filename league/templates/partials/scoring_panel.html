@@ -1,0 +1,63 @@
+{# The scoring panel (HTMX partial). Each control posts its own action to /scoring. #}
+<section class="scoring-section">
+    <h2>League type</h2>
+    <label>
+        <input type="radio" name="type" value="points" {% if scoring.type == "points" %}checked{% endif %}
+               hx-post="{% url 'scoring' %}" hx-vals='{"action": "type"}' hx-target="#scoring-panel">
+        Points
+    </label>
+    <label>
+        <input type="radio" name="type" value="categories" {% if scoring.type == "categories" %}checked{% endif %}
+               hx-post="{% url 'scoring' %}" hx-vals='{"action": "type"}' hx-target="#scoring-panel">
+        9-Category
+    </label>
+</section>
+
+<section class="scoring-section">
+    <h2>Preset</h2>
+    <select name="preset" hx-post="{% url 'scoring' %}" hx-vals='{"action": "preset"}' hx-target="#scoring-panel">
+        {% for key, preset in presets.items %}
+            <option value="{{ key }}" {% if key == scoring.preset %}selected{% endif %}>{{ preset.label }}</option>
+        {% endfor %}
+    </select>
+    {% if edited %}
+        <span class="edited-note">Edited</span>
+        <button hx-post="{% url 'scoring' %}" hx-vals='{"action": "reset"}' hx-target="#scoring-panel">Reset to preset</button>
+    {% endif %}
+</section>
+
+{% if scoring.type == "points" %}
+    {# novalidate: let Django check the numbers so the error shows next to the box #}
+    <form class="scoring-section" novalidate
+          hx-post="{% url 'scoring' %}" hx-vals='{"action": "points"}' hx-trigger="change" hx-target="#scoring-panel">
+        <h2>Point values</h2>
+        <p class="hint">Any number from -10 to +10. Decimals are fine.</p>
+        <div class="stat-grid">
+            {% for field in points_form %}
+                <div class="stat-row{% if field.errors %} has-error{% endif %}">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<span class="field-error">{{ error }}</span>{% endfor %}
+                </div>
+            {% endfor %}
+        </div>
+    </form>
+{% else %}
+    <form class="scoring-section"
+          hx-post="{% url 'scoring' %}" hx-vals='{"action": "categories"}' hx-trigger="change" hx-target="#scoring-panel">
+        <h2>Categories</h2>
+        {% if category_warning %}
+            <p class="category-warning" role="alert">
+                Most category leagues use 9 categories. You have {{ category_count }}.
+            </p>
+        {% endif %}
+        <div class="stat-grid">
+            {% for key, label in category_stats %}
+                <label class="category">
+                    <input type="checkbox" name="categories" value="{{ key }}" {% if key in scoring.categories %}checked{% endif %}>
+                    {{ label }}
+                </label>
+            {% endfor %}
+        </div>
+    </form>
+{% endif %}

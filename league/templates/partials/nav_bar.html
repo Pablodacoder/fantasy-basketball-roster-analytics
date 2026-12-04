@@ -13,6 +13,8 @@ Put this line in head
       href="{% url 'trade' %}">Trade</a>
     <a class="nav-link {% if page == 'roster' or page == 'roster_select' %}active{% endif %}" 
       href="{% url 'roster_select' %}">My Roster</a>
+    <a class="nav-link {% if page == 'scoring' %}active{% endif %}" 
+      href="{% url 'scoring' %}">Scoring</a>
 
     {# Account links: shows Log in / Sign up when logged out, name and Log out when logged in #}
     {% if user.is_authenticated %}

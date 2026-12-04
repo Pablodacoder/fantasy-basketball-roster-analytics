@@ -18,6 +18,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from league import views
+from league.scoring import scoring_view
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -30,6 +31,7 @@ urlpatterns = [
     path('search', views.search, name='search'),
     path('refresh_search', views.refresh_search, name='refresh_search'),
     path('search/<int:p_id>', views.player_details, name='player_details'),
+    path('scoring', scoring_view, name='scoring'),
 
     path('accounts/', include('accounts.urls')),
     path('admin/', admin.site.urls),
