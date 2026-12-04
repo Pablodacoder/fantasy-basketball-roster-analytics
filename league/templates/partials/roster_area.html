@@ -1,0 +1,8 @@
+{# The part of the roster page that Add/Remove replace #}
+<div class="roster-layout">
+    <div id="player-list" class="player-container">
+        {% include "partials/player_list.html" with player_list=player_list roster=roster %}
+    </div>
+
+    {% include "partials/roster_list.html" with roster=roster %}
+</div>

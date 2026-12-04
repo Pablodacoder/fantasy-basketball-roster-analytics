@@ -13,7 +13,6 @@ from plotly.offline import plot
 
 MAX_PLAYERS_PER_SIDE = 5
 
-# Create your views here.
 def home(request):
     return render(request, 'index.html')
 
@@ -32,9 +31,8 @@ def roster_select(request):
 
 def roster(request, r_id):
     template = 'roster.html'
-    pl = list(PlayerList.objects.filter(id__is_active=True).values("id_id", "id__full_name", "id__team__abbreviation", "id__positions", "recruited", "id__is_active").order_by("id_id"))
-    
     roster = get_object_or_404(RosterList, id=r_id)
+    pl = roster_player_list(request.GET)
     
     return render(request, template, {"db_pl": pl, "roster": roster})
 
@@ -61,15 +59,26 @@ def update_player(request):
             if result == 0:
                 p.add_to_roster()
         elif post.get("remove"):
-            roster.remove_slot(post.get("remove"))
-            print(f"Removed from slot {post.get("remove")}")
-            
-    return redirect("roster", r_id=r_id) # TODO Change so that it does not trigger a full page refresh
+            slot = post.get("remove")
+            player_in_slot = roster.to_dict().get(slot)
+            roster.remove_slot(slot)
+            if player_in_slot is not None:
+                # Free the player too, or he stays marked as on a roster
+                PlayerList.objects.filter(id=player_in_slot).update(recruited=False)
+
+        if request.htmx:
+            # HTMX pattern: send back only the roster area, which HTMX swaps in.
+            # The filters come along too, so the list stays filtered.
+            roster.refresh_from_db()
+            context = {"player_list": roster_player_list(post), "roster": roster}
+            return render(request, "partials/roster_area.html", context)
+
+    return redirect("roster", r_id=r_id)
 
 def filter_by_injury(players, status, prefix=""):
     """
     Keep only players with this injury status. "" means any status.
-    A player with no Injury row counts as Available.
+    A player with no Injury row counts as Available (plan Appendix B.1).
     prefix is "id__" when filtering PlayerList, which reaches Player through its id field.
     """
     if not status:
@@ -79,22 +88,21 @@ def filter_by_injury(players, status, prefix=""):
                               Q(**{f"{prefix}injury__status": status}))
     return players.filter(**{f"{prefix}injury__status": status})
 
+def roster_player_list(data):
+    """The roster page's player list with the filters in data (request.GET or request.POST) applied."""
+    pl = (PlayerList.objects.filter(id__is_active=True)
+                            .filter(id__full_name__icontains=data.get("name_filter", ""))
+                            .filter(id__positions__icontains=data.get("position_filter", "")))
+    return (filter_by_injury(pl, data.get("injury_filter", ""), prefix="id__")
+                            .values("id_id", "id__full_name", "id__team__abbreviation", "id__positions", "recruited", "id__is_active")
+                            .order_by("id_id"))
+
 def refresh_list(request):
-    pl = []
+    pl, roster = [], None
     if request.method == "POST":
-        post = request.POST
-        name_filter = post.get("name_filter", "")
-        position_filter = post.get("position_filter", "")
-        team_filter = post.get("team_filter", "")
-        injury_filter = post.get("injury_filter", "")
-        
-        pl = (PlayerList.objects.filter(id__is_active=True)
-                                .filter(id__full_name__icontains=name_filter)
-                                .filter(id__positions__icontains=position_filter))
-        pl = (filter_by_injury(pl, injury_filter, prefix="id__")
-                                .values("id_id", "id__full_name", "id__team__abbreviation", "id__positions", "recruited", "id__is_active")
-                                .order_by("id_id"))
-    return render(request, "partials/player_list.html", {"player_list": pl})
+        pl = roster_player_list(request.POST)
+        roster = RosterList.objects.filter(id=request.POST.get("form_roster") or 0).first()
+    return render(request, "partials/player_list.html", {"player_list": pl, "roster": roster})
         
 
 
