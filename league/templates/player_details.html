@@ -12,9 +12,5 @@
         <p>No games played this season yet.</p>
     {% endif %}
 
-    <ul>
-        {% for score in box_scores %}
-            <li>{{score}}</li>
-        {% endfor%}
-    </ul>
+    {{ scores|safe }}
 {% endblock %}

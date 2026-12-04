@@ -127,9 +127,24 @@ def player_details(request, p_id):
         
         fig = px.line(box_score_df, x='date', y=columns[1:])
         plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
+
+    score_df = pd.DataFrame(
+        { 
+            "total": box_score_df[columns[1:]].sum(axis=0),
+            "median": box_score_df[columns[1:]].median(axis=0),
+            "mean": box_score_df[columns[1:]].mean(axis=0),
+            "min": box_score_df[columns[1:]].min(axis=0),
+            "max": box_score_df[columns[1:]].max(axis=0),
+        }
+    )
+
+    print(score_df)
+    
+    fig = px.line(box_score_df, x='date', y=columns[1:])
+    plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
     
     context = { "player": p, 
-                "box_scores": box_scores, 
+                "scores": score_df.to_html(), 
                 "plot_div": plot_div
                 }
     
