@@ -11,7 +11,7 @@ import pandas as pd
 import plotly.express as px
 from plotly.offline import plot
 
-MAX_PLAYERS_PER_SIDE = 4  # change to 5 if the group decides to
+MAX_PLAYERS_PER_SIDE = 5
 
 # Create your views here.
 def home(request):
@@ -64,19 +64,34 @@ def update_player(request):
             roster.remove_slot(post.get("remove"))
             print(f"Removed from slot {post.get("remove")}")
             
-    return redirect("roster", r_id=1) # TODO Change so that it does not trigger a full page refresh
+    return redirect("roster", r_id=r_id) # TODO Change so that it does not trigger a full page refresh
+
+def filter_by_injury(players, status, prefix=""):
+    """
+    Keep only players with this injury status. "" means any status.
+    A player with no Injury row counts as Available.
+    prefix is "id__" when filtering PlayerList, which reaches Player through its id field.
+    """
+    if not status:
+        return players
+    if status == Injury.Status.AVAILABLE:
+        return players.filter(Q(**{f"{prefix}injury__isnull": True}) |
+                              Q(**{f"{prefix}injury__status": status}))
+    return players.filter(**{f"{prefix}injury__status": status})
 
 def refresh_list(request):
+    pl = []
     if request.method == "POST":
         post = request.POST
-        name_filter = post['name_filter']
+        name_filter = post.get("name_filter", "")
         position_filter = post.get("position_filter", "")
         team_filter = post.get("team_filter", "")
         injury_filter = post.get("injury_filter", "")
         
         pl = (PlayerList.objects.filter(id__is_active=True)
                                 .filter(id__full_name__icontains=name_filter)
-                                .filter(id__positions__icontains=position_filter)
+                                .filter(id__positions__icontains=position_filter))
+        pl = (filter_by_injury(pl, injury_filter, prefix="id__")
                                 .values("id_id", "id__full_name", "id__team__abbreviation", "id__positions", "recruited", "id__is_active")
                                 .order_by("id_id"))
     return render(request, "partials/player_list.html", {"player_list": pl})
@@ -101,13 +116,14 @@ def refresh_search(request):
     if request.method == "GET":
         post = request.GET
         
-        name_filter = post['name_filter']
+        name_filter = post.get("name_filter", "")
         position_filter = post.get("position_filter", "")
         injury_filter = post.get("injury_filter", "")
         
         player_list = (Player.objects.filter(is_active=True)
                         .filter(Q(full_name__icontains=name_filter) | Q(team__name__icontains=name_filter))
-                        .filter(positions__icontains=position_filter)
+                        .filter(positions__icontains=position_filter))
+        player_list = (filter_by_injury(player_list, injury_filter)
                         .values("id", "full_name", "team__name", "positions")
                         .order_by("id"))
     
@@ -123,12 +139,14 @@ def player_details(request, p_id):
     
     columns = ['date', 'minutes', 'pts', 'reb', 'ast', 'stl', 'blk']
     
-    box_score_df = pd.DataFrame.from_records(box_scores).sort_values(by="game__game_date")
-    box_score_df.columns = columns # Renames columns
-    box_score_df['minutes'] = box_score_df["minutes"].astype(float) # Converts Decimal to float
-    
-    fig = px.line(box_score_df, x='date', y=columns[1:])
-    plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
+    plot_div = None  # stays None if he hasn't played yet, and the page says so
+    if box_scores:
+        box_score_df = pd.DataFrame.from_records(box_scores).sort_values(by="game__game_date")
+        box_score_df.columns = columns # Renames columns
+        box_score_df['minutes'] = box_score_df["minutes"].astype(float) # Converts Decimal to float
+        
+        fig = px.line(box_score_df, x='date', y=columns[1:])
+        plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
     
     context = { "player": p, 
                 "box_scores": box_scores, 
@@ -144,7 +162,7 @@ def trade(request):
         "players": Player.objects.filter(is_active=True).order_by("full_name"),
         "categories": CATEGORY_LABELS,
         "slots": range(MAX_PLAYERS_PER_SIDE),
-        # Form defaults for a first visit (nothing picked yet).
+        # Form defaults for a first visit.
         "give_slots": [""] * MAX_PLAYERS_PER_SIDE,
         "get_slots": [""] * MAX_PLAYERS_PER_SIDE,
         "selected_cats": list(CATEGORY_LABELS),
@@ -161,7 +179,7 @@ def trade(request):
         season_mode = request.POST.get("season_mode", "both")
         last_n = int(request.POST.get("last_n") or 0) or None
 
-                # Remember what the user picked so the form keeps it after submitting.
+        # Remember what the user picked so the form keeps it after submitting.
         context.update({
             "give_slots": request.POST.getlist("give"),
             "get_slots": request.POST.getlist("get"),

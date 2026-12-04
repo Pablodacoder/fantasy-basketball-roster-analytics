@@ -5,7 +5,11 @@
 {% block content %}
 <h1>Detailed stats for {{player.full_name}}</h1>
 
-{{ plot_div|safe }}
+{% if plot_div %}
+    {{ plot_div|safe }}
+{% else %}
+    <p>No games played this season yet.</p>
+{% endif %}
 
 <ul>
 {% for score in box_scores %}
