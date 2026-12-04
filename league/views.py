@@ -6,6 +6,7 @@ from nba.models import Player, Injury, BoxScore
 from league.models import PlayerList, RosterList
 from trade_analyzer.fiveStarMap import evaluate_trade_differential
 from .trade_stats import CATEGORY_LABELS, NotEnoughGames, side_baseline, build_results
+from .filters import player_model_filter, playerlist_model_filter
 
 import pandas as pd
 import plotly.express as px
@@ -32,7 +33,7 @@ def roster_select(request):
 def roster(request, r_id):
     template = 'roster.html'
     roster = get_object_or_404(RosterList, id=r_id)
-    pl = roster_player_list(request.GET)
+    pl = playerlist_model_filter(request.GET)
     
     return render(request, template, {"db_pl": pl, "roster": roster})
 
@@ -70,41 +71,19 @@ def update_player(request):
             # HTMX pattern: send back only the roster area, which HTMX swaps in.
             # The filters come along too, so the list stays filtered.
             roster.refresh_from_db()
-            context = {"player_list": roster_player_list(post), "roster": roster}
+            context = {"player_list": playerlist_model_filter(post), "roster": roster}
             return render(request, "partials/roster_area.html", context)
 
     return redirect("roster", r_id=r_id)
 
-def filter_by_injury(players, status, prefix=""):
-    """
-    Keep only players with this injury status. "" means any status.
-    A player with no Injury row counts as Available (plan Appendix B.1).
-    prefix is "id__" when filtering PlayerList, which reaches Player through its id field.
-    """
-    if not status:
-        return players
-    if status == Injury.Status.AVAILABLE:
-        return players.filter(Q(**{f"{prefix}injury__isnull": True}) |
-                              Q(**{f"{prefix}injury__status": status}))
-    return players.filter(**{f"{prefix}injury__status": status})
-
-def roster_player_list(data):
-    """The roster page's player list with the filters in data (request.GET or request.POST) applied."""
-    pl = (PlayerList.objects.filter(id__is_active=True)
-                            .filter(id__full_name__icontains=data.get("name_filter", ""))
-                            .filter(id__positions__icontains=data.get("position_filter", "")))
-    return (filter_by_injury(pl, data.get("injury_filter", ""), prefix="id__")
-                            .values("id_id", "id__full_name", "id__team__abbreviation", "id__positions", "recruited", "id__is_active")
-                            .order_by("id_id"))
-
 def refresh_list(request):
     pl, roster = [], None
     if request.method == "POST":
-        pl = roster_player_list(request.POST)
+        player_list = (playerlist_model_filter(request.POST)
+                    .values("id_id", "id__full_name", "id__team__abbreviation", "id__positions", "recruited", "id__is_active")
+                    .order_by("id_id"))
         roster = RosterList.objects.filter(id=request.POST.get("form_roster") or 0).first()
-    return render(request, "partials/player_list.html", {"player_list": pl, "roster": roster})
-        
-
+    return render(request, "partials/player_list.html", {"player_list": player_list, "roster": roster})
 
 def league(request):
     template = "placeholder.html"
@@ -115,25 +94,18 @@ def search(request):
     
     player_list = (Player.objects.filter(is_active=True)
                     .values("id", "full_name", "team__name", "positions")
-                    .order_by("id"))
+                    .order_by("full_name"))
     context = {"player_list": player_list}
     
     return render(request, template, context)
 
 def refresh_search(request):
     if request.method == "GET":
-        post = request.GET
+        filters = request.GET
         
-        name_filter = post.get("name_filter", "")
-        position_filter = post.get("position_filter", "")
-        injury_filter = post.get("injury_filter", "")
-        
-        player_list = (Player.objects.filter(is_active=True)
-                        .filter(Q(full_name__icontains=name_filter) | Q(team__name__icontains=name_filter))
-                        .filter(positions__icontains=position_filter))
-        player_list = (filter_by_injury(player_list, injury_filter)
-                        .values("id", "full_name", "team__name", "positions")
-                        .order_by("id"))
+        results = player_model_filter(filters)
+        player_list = (results.values("id", "full_name", "team__name", "positions")
+                        .order_by("full_name"))
     
     context = {"player_list": player_list}
     return render(request, "partials/search_list.html", context)
@@ -162,7 +134,6 @@ def player_details(request, p_id):
                 }
     
     return render(request, "player_details.html", context)
-
 
 def trade(request):
     """Trade evaluator page: pick players on each side, then show the star ratings."""
