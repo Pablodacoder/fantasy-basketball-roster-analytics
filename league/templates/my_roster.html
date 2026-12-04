@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}My Roster{% endblock %}
+
+{% block content %}
+    <h1>My Roster</h1>
+
+    {# Filters redraw the roster area after typing stops, or when a filter changes #}
+    <form id="roster-filters"
+          hx-get="{% url 'my_roster' %}"
+          hx-trigger="input changed delay:300ms from:#roster-filters input[type=text],
+                      change from:#roster-filters select,
+                      change from:#roster-filters input[type=checkbox],
+                      reset delay:1ms"
+          hx-target="#roster-area">
+        {% include "partials/search_filter.html" %}
+        <label class="hide-toggle">
+            <input type="checkbox" name="hide_unavailable" value="1"> Hide players I can't add
+        </label>
+    </form>
+
+    <div id="roster-area">
+        {% include "partials/my_roster_area.html" %}
+    </div>
+{% endblock %}

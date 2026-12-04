@@ -11,8 +11,10 @@ Put this line in head
       href="{% url 'search' %}">Search</a>
     <a class="nav-link {% if page == 'trade' %}active{% endif %}" 
       href="{% url 'trade' %}">Trade</a>
-    <a class="nav-link {% if page == 'roster' or page == 'roster_select' %}active{% endif %}" 
-      href="{% url 'roster_select' %}">My Roster</a>
+    <a class="nav-link {% if page == 'my_roster' %}active{% endif %}" 
+      href="{% url 'my_roster' %}">My Roster</a>
+    <a class="nav-link {% if page == 'league' %}active{% endif %}" 
+      href="{% url 'league' %}">League</a>
     <a class="nav-link {% if page == 'scoring' %}active{% endif %}" 
       href="{% url 'scoring' %}">Scoring</a>
 
