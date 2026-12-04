@@ -3,17 +3,18 @@
 {% block title %}{{player.full_name}}{% endblock %}
 
 {% block content %}
-<h1>Detailed stats for {{player.full_name}}</h1>
+    <h1>Detailed stats for {{player.full_name}}</h1>
+    <a href="{% url 'search' %}">Back</a>
 
-{% if plot_div %}
-    {{ plot_div|safe }}
-{% else %}
-    <p>No games played this season yet.</p>
-{% endif %}
+    {% if plot_div %}
+        {{ plot_div|safe }}
+    {% else %}
+        <p>No games played this season yet.</p>
+    {% endif %}
 
-<ul>
-{% for score in box_scores %}
-    <li>{{score}}</li>
-{% endfor%}
-</ul>
+    <ul>
+        {% for score in box_scores %}
+            <li>{{score}}</li>
+        {% endfor%}
+    </ul>
 {% endblock %}
