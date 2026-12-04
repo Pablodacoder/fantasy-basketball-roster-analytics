@@ -64,6 +64,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'nba.context_processors.data_status',  # Data last updated + out of date banner
             ],
         },
     },
@@ -183,3 +184,8 @@ AUTHENTICATION_BACKENDS = [
 LOGIN_URL = "accounts:login"          # where @login_required sends logged-out users
 LOGIN_REDIRECT_URL = "home"           # where to go after logging in
 LOGOUT_REDIRECT_URL = "home"          # where to go after logging out
+
+
+# Show the out of date banner when the last successful refresh_data run is older
+# than this many hours 30 hours = one missed morning run plus some slack.
+DATA_STALE_HOURS = 30

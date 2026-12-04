@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import date, timedelta
 from io import StringIO
 from unittest.mock import patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase
+from django.utils import timezone
 
 from nba.data import load
 from nba.data.fetch import parse_positions
@@ -140,3 +141,32 @@ class RefreshDataCommandTests(TestCase):
         run = ProjectionRun.objects.get()
         self.assertEqual(run.status, "failed")
         self.assertIn("blocked by NBA.com", run.error)
+
+class DataStatusTests(TestCase):
+    """The base template's "Data last updated" line and warning banner."""
+
+    def make_run(self, hours_ago, status="success"):
+        finished = timezone.now() - timedelta(hours=hours_ago)
+        return ProjectionRun.objects.create(status=status, started_at=finished, finished_at=finished)
+
+    def test_no_runs_shows_not_ready_message(self):
+        page = self.client.get("/").content.decode()
+        self.assertIn("Projections aren't ready yet", page)
+        self.assertNotIn("Data last updated", page)
+
+    def test_recent_run_shows_time_and_no_warning(self):
+        self.make_run(hours_ago=2)
+        page = self.client.get("/").content.decode()
+        self.assertIn("Data last updated", page)
+        self.assertNotIn("warning-banner", page)
+
+    def test_old_run_shows_out_of_date_warning(self):
+        self.make_run(hours_ago=31)
+        page = self.client.get("/").content.decode()
+        self.assertIn("may be out of date", page)
+
+    def test_failed_run_is_ignored(self):
+        self.make_run(hours_ago=31)                  # last good run, old
+        self.make_run(hours_ago=1, status="failed")  # newer, but failed
+        page = self.client.get("/").content.decode()
+        self.assertIn("may be out of date", page)
