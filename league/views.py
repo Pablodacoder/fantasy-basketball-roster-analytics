@@ -12,7 +12,7 @@ import pandas as pd
 import plotly.express as px
 from plotly.offline import plot
 
-MAX_PLAYERS_PER_SIDE = 5
+MAX_PLAYERS_PER_SIDE = 4
 
 def home(request):
     return render(request, 'index.html')
