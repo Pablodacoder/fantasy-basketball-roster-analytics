@@ -4,28 +4,47 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     {% block meta %}{% endblock %}
 
     <title>{% block title %}My App{% endblock %}</title>
-    
+
     {% htmx_script %}
 
-    <link rel="stylesheet" href={% static 'nav_bar.css' %}>
-    <link rel="stylesheet" href={% static 'styles.css' %}>
+    <link rel="stylesheet" href="{% static 'nav_bar.css' %}">
+    <link rel="stylesheet" href="{% static 'styles.css' %}">
 </head>
-<body>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     <!-- Tab Navigation -->
     <header>
         {% include "partials/nav_bar.html" with page=request.resolver_match.url_name %}
     </header>
 
+    {# Warning banner slot (S5.2). Pages can add their own warnings in the "banner" block below. #}
+    {% if data_missing %}
+        <div class="warning-banner" role="alert">Projections aren't ready yet. Check back soon.</div>
+    {% elif data_stale %}
+        <div class="warning-banner" role="alert">
+            Heads up: this data may be out of date. The last update was {{ data_last_updated|date:"M j, g:i A" }} ET.
+        </div>
+    {% endif %}
+    {% block banner %}{% endblock %}
+
     <!-- Main Content Area -->
     <main>
+        {% if data_last_updated %}
+            <p class="data-updated">Data last updated: {{ data_last_updated|date:"M j, g:i A" }} ET</p>
+        {% endif %}
+
         <div class="tab-content">
             {% block content %}
-            
+
             {% endblock %}
         </div>
     </main>
+
+    <footer>
+        {% include "partials/page_load.html" %}
+    </footer>
 </body>
 </html>
