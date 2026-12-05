@@ -82,7 +82,7 @@ def league(request):
 def search(request):
     template = "player_search.html"
     
-    player_list = (Player.objects.filter(is_active=True)
+    player_list = (player_model_filter()
                     .values("id", "full_name", "team__name", "positions")
                     .order_by("id"))
     context = {"player_list": player_list}
@@ -93,7 +93,9 @@ def refresh_search(request):
     if request.method == "GET":
         post = request.GET
         
-        player_list = player_model_filter(post)
+        player_list = (player_model_filter(post)
+                        .values("id", "full_name", "team__name", "positions")
+                        .order_by("id"))
     
     context = {"player_list": player_list}
     return render(request, "partials/search_list.html", context)
