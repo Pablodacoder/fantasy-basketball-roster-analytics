@@ -5,8 +5,8 @@ from engine import player
 from nba.models import Player, Injury, BoxScore
 from league.models import RosterList
 from trade_analyzer.fiveStarMap import evaluate_trade_differential
-from .scripts.trade_stats import CATEGORY_LABELS, NotEnoughGames, side_baseline, build_results
-from .scripts.filters import player_model_filter, roster_player_model_filter
+from .utils.trade_stats import CATEGORY_LABELS, NotEnoughGames, side_baseline, build_results
+from .utils.filters import player_model_filter, roster_player_model_filter
 
 import pandas as pd
 import plotly.express as px
