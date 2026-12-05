@@ -127,7 +127,7 @@ def player_details(request, p_id):
         { 
             "total": box_score_df[columns[1:]].sum(axis=0),
             "median": box_score_df[columns[1:]].median(axis=0),
-            "mean": box_score_df[columns[1:]].mean(axis=0),
+            "mean": box_score_df[columns[1:]].mean(axis=0).round(2),
             "min": box_score_df[columns[1:]].min(axis=0),
             "max": box_score_df[columns[1:]].max(axis=0),
         }
