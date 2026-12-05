@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+
+{% block title %}Your account{% endblock %}
+
+{% block content %}
+    <h2>Your account</h2>
+    <p>Username: <strong>{{ user.username }}</strong></p>
+    <p>Email: <strong>{{ user.email }}</strong></p>
+    <p><a href="{% url 'accounts:password_reset' %}">Reset your password</a></p>
+    <p><a href="{% url 'accounts:delete' %}">Delete your account</a></p>
+{% endblock %}

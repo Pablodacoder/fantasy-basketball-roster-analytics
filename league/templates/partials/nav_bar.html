@@ -20,7 +20,7 @@ Put this line in head
 
     {# Account links: shows Log in / Sign up when logged out, name and Log out when logged in #}
     {% if user.is_authenticated %}
-      <span class="nav-link">Hi, {{ user.username }}</span>
+      <a class="nav-link {% if page == 'account' or page == 'delete' %}active{% endif %}" href="{% url 'accounts:account' %}">Hi, {{ user.username }}</a>
       <form method="post" action="{% url 'accounts:logout' %}" style="display:inline">
         {% csrf_token %}
         <button type="submit" class="nav-link">Log out</button>
