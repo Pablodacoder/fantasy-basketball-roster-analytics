@@ -5,7 +5,7 @@
 {# Search results: mark players one at a time or in a batch #}
 <section class="league-section">
     <h2>Players</h2>
-    {# Checkboxes below belong to this form through form="batch-form", so the per-row buttons stay separate #}
+    {# Checkboxes below belong to this form through form="batch form", so the per row buttons stay separate #}
     <form id="batch-form" class="batch-bar"
           hx-post="{% url 'league' %}" hx-vals='{"action": "assign"}' hx-include="#league-search" hx-target="#league-area">
         <label for="batch-target">Selected players:</label>
