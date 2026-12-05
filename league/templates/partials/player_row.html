@@ -1,5 +1,5 @@
 {# One player in the roster page's list. The buttons send HTMX requests instead of submitting a form. #}
-<tr id="list-{{ player.id_id }}">
+<tr id="list-{{ player.id }}">
   <td>{{ player.full_name }}</td>
   <td>{{ player.team__name }}</td>
   <td>{{ player.positions|join:", " }}</td>

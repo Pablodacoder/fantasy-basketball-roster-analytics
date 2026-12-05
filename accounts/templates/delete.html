@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+
+{% block title %}Delete your account{% endblock %}
+
+{% block content %}
+    <h2>Delete your account</h2>
+    <p class="position-warning">
+        This deletes your account, all your saved rosters, and all your scoring profiles.
+        It can't be undone.
+    </p>
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Delete my account</button>
+    </form>
+    <p><a href="{% url 'accounts:account' %}">Never mind, go back</a></p>
+{% endblock %}

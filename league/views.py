@@ -34,51 +34,47 @@ def roster_select(request):
 def roster(request, r_id):
     template = 'roster.html'
     roster = get_object_or_404(RosterList, id=r_id)
-    pl = roster_player_model_filter(request.POST, roster.to_id_list()).values("id", "full_name", "team__name", "positions", "recruited")
+    pl = roster_player_model_filter(request.GET, roster.to_id_list()).values("id", "full_name", "team__name", "positions", "recruited")
     
     return render(request, template, {"db_pl": pl, "roster": roster})
 
 def update_player(request):
-    if request.method == "POST":
-        post = request.POST
-        print(post)
+    if request.method != "POST":
+        return redirect("roster_select")   # nothing to update;
 
-        r_id = int(post.get("form_roster"))
-        roster = get_object_or_404(RosterList, id=r_id)
-        
-        pos = post.get("position")
-        
-        # Remove player from roster
-        if post.get("action") == "remove":
-            p_id = int(post.get("form_player"))
-            
-            roster.remove_from_roster(p_id)
-        # Add player to roster
-        elif post.get("action") == "add":
-            p_id = int(post.get("form_player"))
-            p = get_object_or_404(Player, id=p_id)
-            
-            result = roster.add_to_roster(p.id, pos)
-            if result == 0:
-                print("Successfully added to roster")
-        # Remove player from roster slot
-        elif post.get("remove"):
-            slot = post.get("remove")
-            
-            roster.remove_slot(slot)
-            
-    # Update player list
+    post = request.POST
+    r_id = int(post.get("form_roster"))
+    roster = get_object_or_404(RosterList, id=r_id)
+    pos = post.get("position")
+
+    # Remove player from roster
+    if post.get("action") == "remove":
+        p_id = int(post.get("form_player"))
+        roster.remove_from_roster(p_id)
+    # Add player to roster
+    elif post.get("action") == "add":
+        p_id = int(post.get("form_player"))
+        p = get_object_or_404(Player, id=p_id)
+        result = roster.add_to_roster(p.id, pos)
+        if result == 0:
+            print("Successfully added to roster")
+    # Remove player from roster slot
+    elif post.get("remove"):
+        roster.remove_slot(post.get("remove"))
+
+    if not request.htmx:
+        return redirect("roster", r_id=r_id)   # Go back to the full page
+
+    # HTMX: send back only the roster area, with the list still filtered
     player_list = roster_player_model_filter(post, roster.to_id_list()).values("id", "full_name", "team__name", "positions", "recruited")
-        
     context = {"player_list": player_list, "roster": roster}
     return render(request, "partials/roster_area.html", context)
 
 def refresh_list(request):
-    pl, roster = [], None
-    if request.method == "GET":
-        player_list = roster_player_model_filter(request.POST, roster.to_id_list())
-        roster = RosterList.objects.filter(id=request.POST.get("form_roster") or 0).first()
-    return render(request, "partials/player_list.html", {"player_list": pl, "roster": roster})
+    # The filter form sends a GET, so the filters and the roster id are in request.GET
+    roster = get_object_or_404(RosterList, id=request.GET.get("form_roster") or 0)
+    player_list = roster_player_model_filter(request.GET, roster.to_id_list()).values("id", "full_name", "team__name", "positions", "recruited")
+    return render(request, "partials/player_list.html", {"player_list": player_list, "roster": roster})
         
 
 
@@ -114,36 +110,30 @@ def player_details(request, p_id):
     
     columns = ['date', 'minutes', 'pts', 'reb', 'ast', 'stl', 'blk']
     
-    plot_div = None  # stays None if he hasn't played yet, and the page says so
+    # Both stay None if he hasn't played yet, and the page says so
+    plot_div = None
+    scores_html = None
     if box_scores:
         box_score_df = pd.DataFrame.from_records(box_scores).sort_values(by="game__game_date")
         box_score_df.columns = columns # Renames columns
         box_score_df['minutes'] = box_score_df["minutes"].astype(float) # Converts Decimal to float
+
+        score_df = pd.DataFrame(
+            { 
+                "total": box_score_df[columns[1:]].sum(axis=0),
+                "median": box_score_df[columns[1:]].median(axis=0),
+                "mean": box_score_df[columns[1:]].mean(axis=0).round(2),
+                "min": box_score_df[columns[1:]].min(axis=0),
+                "max": box_score_df[columns[1:]].max(axis=0),
+            }
+        )
+        scores_html = score_df.to_html()
         
         fig = px.line(box_score_df, x='date', y=columns[1:])
         plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
-
-    score_df = pd.DataFrame(
-        { 
-            "total": box_score_df[columns[1:]].sum(axis=0),
-            "median": box_score_df[columns[1:]].median(axis=0),
-            "mean": box_score_df[columns[1:]].mean(axis=0).round(2),
-            "min": box_score_df[columns[1:]].min(axis=0),
-            "max": box_score_df[columns[1:]].max(axis=0),
-        }
-    )
-
-    print(score_df)
-    
-    df_html = score_df.to_html(
-        classes=[""]
-    )
-    
-    fig = px.line(box_score_df, x='date', y=columns[1:])
-    plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
     
     context = { "player": p, 
-                "scores": df_html, 
+                "scores": scores_html, 
                 "plot_div": plot_div
                 }
     
@@ -156,7 +146,7 @@ def trade(request):
         "players": Player.objects.filter(is_active=True).order_by("full_name"),
         "categories": CATEGORY_LABELS,
         "slots": range(MAX_PLAYERS_PER_SIDE),
-        # Form defaults for a first visit (nothing picked yet).
+        # Form defaults for a first visit.
         "give_slots": [""] * MAX_PLAYERS_PER_SIDE,
         "get_slots": [""] * MAX_PLAYERS_PER_SIDE,
         "selected_cats": list(CATEGORY_LABELS),
