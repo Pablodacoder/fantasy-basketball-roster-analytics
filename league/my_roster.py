@@ -10,7 +10,7 @@ from django.shortcuts import render
 from league.context import get_context, save_context
 from league.roster_rules import (free_player, is_full, missing_positions, open_slots_for,
                                  slot_label, where_is)
-from league.filters import filter_by_injury
+from league.scripts.filters import filter_by_injury
 from nba.models import Player
 
 

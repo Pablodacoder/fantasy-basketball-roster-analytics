@@ -5,8 +5,8 @@ from engine import player
 from nba.models import Player, Injury, BoxScore
 from league.models import RosterList
 from trade_analyzer.fiveStarMap import evaluate_trade_differential
-from .trade_stats import CATEGORY_LABELS, NotEnoughGames, side_baseline, build_results
-from .filters import player_model_filter, roster_player_model_filter
+from .scripts.trade_stats import CATEGORY_LABELS, NotEnoughGames, side_baseline, build_results
+from .scripts.filters import player_model_filter, roster_player_model_filter
 
 import pandas as pd
 import plotly.express as px
@@ -135,11 +135,15 @@ def player_details(request, p_id):
 
     print(score_df)
     
+    df_html = score_df.to_html(
+        classes=[""]
+    )
+    
     fig = px.line(box_score_df, x='date', y=columns[1:])
     plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
     
     context = { "player": p, 
-                "scores": score_df.to_html(), 
+                "scores": df_html, 
                 "plot_div": plot_div
                 }
     
