@@ -20,7 +20,7 @@
         {% include "partials/nav_bar.html" with page=request.resolver_match.url_name %}
     </header>
 
-    {# Warning banner slot (S5.2). Pages can add their own warnings in the "banner" block below. #}
+    {# Warning banner slot. Pages can add their own warnings in the "banner" block below. #}
     {% if data_missing %}
         <div class="warning-banner" role="alert">Projections aren't ready yet. Check back soon.</div>
     {% elif data_stale %}

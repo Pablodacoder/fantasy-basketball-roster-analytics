@@ -12,8 +12,9 @@ import pandas as pd
 import plotly.express as px
 from plotly.offline import plot
 
-MAX_PLAYERS_PER_SIDE = 5
+MAX_PLAYERS_PER_SIDE = 4  # change to 5 if the group decides to
 
+# Create your views here.
 def home(request):
     return render(request, 'index.html')
 
@@ -77,7 +78,9 @@ def refresh_list(request):
     if request.method == "GET":
         player_list = roster_player_model_filter(request.POST, roster.to_id_list())
         roster = RosterList.objects.filter(id=request.POST.get("form_roster") or 0).first()
-    return render(request, "partials/player_list.html", {"player_list": player_list, "roster": roster})
+    return render(request, "partials/player_list.html", {"player_list": pl, "roster": roster})
+        
+
 
 def league(request):
     template = "placeholder.html"
@@ -88,18 +91,16 @@ def search(request):
     
     player_list = (Player.objects.filter(is_active=True)
                     .values("id", "full_name", "team__name", "positions")
-                    .order_by("full_name"))
+                    .order_by("id"))
     context = {"player_list": player_list}
     
     return render(request, template, context)
 
 def refresh_search(request):
     if request.method == "GET":
-        filters = request.GET
+        post = request.GET
         
-        results = player_model_filter(filters)
-        player_list = (results.values("id", "full_name", "team__name", "positions")
-                        .order_by("full_name"))
+        player_list = player_model_filter(post)
     
     context = {"player_list": player_list}
     return render(request, "partials/search_list.html", context)
@@ -144,13 +145,14 @@ def player_details(request, p_id):
     
     return render(request, "player_details.html", context)
 
+
 def trade(request):
     """Trade evaluator page: pick players on each side, then show the star ratings."""
     context = {
         "players": Player.objects.filter(is_active=True).order_by("full_name"),
         "categories": CATEGORY_LABELS,
         "slots": range(MAX_PLAYERS_PER_SIDE),
-        # Form defaults for a first visit.
+        # Form defaults for a first visit (nothing picked yet).
         "give_slots": [""] * MAX_PLAYERS_PER_SIDE,
         "get_slots": [""] * MAX_PLAYERS_PER_SIDE,
         "selected_cats": list(CATEGORY_LABELS),

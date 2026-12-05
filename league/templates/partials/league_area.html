@@ -1,0 +1,118 @@
+{# The part of the League page that every action redraws (HTMX partial) #}
+{% if message %}<p class="roster-message" role="status">{{ message }}</p>{% endif %}
+{% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+
+{# Search results: mark players one at a time or in a batch #}
+<section class="league-section">
+    <h2>Players</h2>
+    {# Checkboxes below belong to this form through form="batch-form", so the per-row buttons stay separate #}
+    <form id="batch-form" class="batch-bar"
+          hx-post="{% url 'league' %}" hx-vals='{"action": "assign"}' hx-include="#league-search" hx-target="#league-area">
+        <label for="batch-target">Selected players:</label>
+        <select id="batch-target" name="target">
+            <option value="taken">Mark as taken</option>
+            {% for manager in managers %}
+                <option value="m{{ manager.index }}">Put on {{ manager.name }}'s team</option>
+            {% endfor %}
+        </select>
+        <button type="submit">Apply</button>
+    </form>
+
+    <div class="player-container">
+        <table>
+            <tr><th></th><th>Player</th><th>Team</th><th>POS</th><th>Status</th><th></th></tr>
+            {% for row in rows %}
+                <tr class="{% if row.place %}unavailable{% endif %}">
+                    <td>
+                        {% if row.place.0 != "mine" %}
+                            <input type="checkbox" name="players" value="{{ row.player.id }}" form="batch-form"
+                                   aria-label="Select {{ row.player.full_name }}">
+                        {% endif %}
+                    </td>
+                    <td>{{ row.player.full_name }}</td>
+                    <td>{{ row.player.team.abbreviation }}</td>
+                    <td>{{ row.player.positions|join:", " }}</td>
+                    <td>
+                        {% if row.place.0 == "mine" %}On your roster
+                        {% elif row.place.0 == "manager" %}On {{ row.place.1 }}'s team
+                        {% elif row.place.0 == "taken" %}Taken
+                        {% else %}Available{% endif %}
+                    </td>
+                    <td>
+                        {% if row.place.0 == "manager" or row.place.0 == "taken" %}
+                            <button hx-post="{% url 'league' %}" hx-vals='{"action": "free", "player": "{{ row.player.id }}"}'
+                                    hx-include="#league-search" hx-target="#league-area">Make available</button>
+                        {% elif not row.place %}
+                            <button hx-post="{% url 'league' %}"
+                                    hx-vals='{"action": "assign", "players": "{{ row.player.id }}", "target": "taken"}'
+                                    hx-include="#league-search" hx-target="#league-area">Mark taken</button>
+                        {% endif %}
+                    </td>
+                </tr>
+            {% empty %}
+                <tr><td colspan="6">No players found</td></tr>
+            {% endfor %}
+        </table>
+        {% if total > search_limit %}
+            <p class="hint">Showing {{ search_limit }} of {{ total }}. Type a name above to narrow it down.</p>
+        {% endif %}
+    </div>
+</section>
+
+{# Other managers #}
+<section class="league-section">
+    <h2>Other managers</h2>
+    {% if can_add_manager %}
+        <form class="inline-form" hx-post="{% url 'league' %}" hx-vals='{"action": "add_manager"}'
+              hx-include="#league-search" hx-target="#league-area">
+            <input type="text" name="name" maxlength="30" placeholder="Manager name" aria-label="New manager name">
+            <button type="submit">Add manager</button>
+        </form>
+    {% else %}
+        <p class="hint">You're tracking the most managers allowed ({{ max_managers }}).</p>
+    {% endif %}
+
+    {% for manager in managers %}
+        <div class="manager-card">
+            <form class="inline-form" hx-post="{% url 'league' %}"
+                  hx-vals='{"action": "rename_manager", "manager": "{{ manager.index }}"}'
+                  hx-include="#league-search" hx-target="#league-area">
+                <input type="text" name="name" value="{{ manager.name }}" maxlength="30"
+                       aria-label="Name for {{ manager.name }}">
+                <button type="submit">Rename</button>
+            </form>
+            <button hx-post="{% url 'league' %}" hx-vals='{"action": "remove_manager", "manager": "{{ manager.index }}"}'
+                    hx-include="#league-search" hx-target="#league-area"
+                    hx-confirm="Remove {{ manager.name }}? Their players will be available again.">Remove manager</button>
+            <ul>
+                {% for player in manager.players %}
+                    <li>
+                        {{ player.full_name }} <span class="hint">{{ player.positions|join:", " }}</span>
+                        <button hx-post="{% url 'league' %}" hx-vals='{"action": "free", "player": "{{ player.id }}"}'
+                                hx-include="#league-search" hx-target="#league-area">Remove</button>
+                    </li>
+                {% empty %}
+                    <li class="hint">No players yet. Select some above and choose "Put on {{ manager.name }}'s team".</li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% empty %}
+        <p class="hint">No other managers yet.</p>
+    {% endfor %}
+</section>
+
+{# Taken players #}
+<section class="league-section">
+    <h2>Taken players</h2>
+    <ul>
+        {% for player in taken %}
+            <li>
+                {{ player.full_name }}
+                <button hx-post="{% url 'league' %}" hx-vals='{"action": "free", "player": "{{ player.id }}"}'
+                        hx-include="#league-search" hx-target="#league-area">Make available</button>
+            </li>
+        {% empty %}
+            <li class="hint">None yet.</li>
+        {% endfor %}
+    </ul>
+</section>

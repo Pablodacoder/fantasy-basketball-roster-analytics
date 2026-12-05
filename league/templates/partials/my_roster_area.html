@@ -1,0 +1,97 @@
+{# The part of My Roster that every action re-draws (HTMX partial) #}
+{% if message %}
+    <p class="roster-message" role="status">{{ message }}</p>
+{% endif %}
+
+{% if warning %}
+    {# Adding this player would leave positions nobody can fill #}
+    <div class="position-warning" role="alert">
+        <p>
+            Adding {{ warning.player.full_name }} at {{ warning.label }} leaves your roster with no one who can play
+            <strong>{{ warning.missing|join:", " }}</strong>. Add anyway?
+        </p>
+        <button hx-post="{% url 'my_roster' %}"
+                hx-vals='{"action": "add", "player": "{{ warning.player.id }}", "slot": "{{ warning.slot }}", "confirm": "1"}'
+                hx-include="#roster-filters" hx-target="#roster-area">Add anyway</button>
+        <button hx-get="{% url 'my_roster' %}" hx-include="#roster-filters" hx-target="#roster-area">Cancel</button>
+    </div>
+{% endif %}
+
+<div class="roster-layout">
+    <div class="player-container">
+        {% if full %}
+            <p class="roster-full" role="status">Your roster is full. Remove a player to add someone new.</p>
+        {% endif %}
+        <table>
+            <tr><th>Player</th><th>Team</th><th>POS</th><th>Status</th><th></th></tr>
+            {% for row in rows %}
+                <tr id="player-{{ row.player.id }}" class="{% if not row.can_add %}unavailable{% endif %}">
+                    <td>{{ row.player.full_name }}</td>
+                    <td>{{ row.player.team.abbreviation }}</td>
+                    <td>{{ row.player.positions|join:", " }}</td>
+                    {% if row.place.0 == "mine" %}
+                        <td>On your roster ({{ row.place.1 }})</td>
+                        <td></td>
+                    {% elif row.place.0 == "manager" %}
+                        <td>On {{ row.place.1 }}'s team</td>
+                        <td>
+                            <button hx-post="{% url 'my_roster' %}"
+                                    hx-vals='{"action": "free", "player": "{{ row.player.id }}"}'
+                                    hx-include="#roster-filters" hx-target="#roster-area"
+                                    hx-confirm="Take {{ row.player.full_name }} off {{ row.place.1 }}'s team and mark him available?">Make available</button>
+                        </td>
+                    {% elif row.place.0 == "taken" %}
+                        <td>Taken</td>
+                        <td>
+                            <button hx-post="{% url 'my_roster' %}"
+                                    hx-vals='{"action": "free", "player": "{{ row.player.id }}"}'
+                                    hx-include="#roster-filters" hx-target="#roster-area">Make available</button>
+                        </td>
+                    {% elif row.can_add %}
+                        <td>
+                            <select name="slot" aria-label="Slot for {{ row.player.full_name }}">
+                                <option value="auto">Best open slot</option>
+                                {% for index, label in row.slot_choices %}
+                                    <option value="{{ index }}">{{ label }}</option>
+                                {% endfor %}
+                            </select>
+                        </td>
+                        <td>
+                            <button hx-post="{% url 'my_roster' %}"
+                                    hx-vals='{"action": "add", "player": "{{ row.player.id }}"}'
+                                    hx-include="closest tr, #roster-filters" hx-target="#roster-area">Add</button>
+                        </td>
+                    {% else %}
+                        <td>{% if full %}Roster full{% else %}No open slot{% endif %}</td>
+                        <td><button disabled>Add</button></td>
+                    {% endif %}
+                </tr>
+            {% empty %}
+                <tr><td colspan="5">No players found</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="roster-container">
+        <h2>Roster ({{ slots|length }} spots)</h2>
+        <table>
+            {% for slot in slots %}
+                <tr>
+                    <td class="slot-name">{{ slot.label }}</td>
+                    {% if slot.player %}
+                        <td>{{ slot.player.full_name }} <span class="hint">{{ slot.player.positions|join:", " }}</span></td>
+                        <td>
+                            <button hx-post="{% url 'my_roster' %}"
+                                    hx-vals='{"action": "remove", "slot": "{{ slot.index }}"}'
+                                    hx-include="#roster-filters" hx-target="#roster-area"
+                                    hx-confirm="Remove {{ slot.player.full_name }} from your roster?">Remove</button>
+                        </td>
+                    {% else %}
+                        <td class="empty-slot">Empty</td>
+                        <td></td>
+                    {% endif %}
+                </tr>
+            {% endfor %}
+        </table>
+    </div>
+</div>

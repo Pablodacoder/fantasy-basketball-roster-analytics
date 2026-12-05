@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}League{% endblock %}
+
+{% block content %}
+    <h1>League</h1>
+    <p>Track who's on other managers' teams, or just mark players as taken. Those players show as unavailable on My Roster.</p>
+
+    {# The search box sits outside the area, so typing keeps your place while results redraw #}
+    <form id="league-search" hx-get="{% url 'league' %}"
+          hx-trigger="input changed delay:300ms from:#league-search input" hx-target="#league-area">
+        <label for="league-q">Find players</label>
+        <input id="league-q" type="text" name="q" value="{{ query }}" placeholder="Player or team">
+    </form>
+
+    <div id="league-area">
+        {% include "partials/league_area.html" %}
+    </div>
+{% endblock %}
