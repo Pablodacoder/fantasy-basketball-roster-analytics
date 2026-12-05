@@ -11,6 +11,10 @@ main {
   margin: 1rem;
 }
 
+.details.plot {
+  width: 80%;
+}
+
 /* "Data last updated" line, top right of every page */
 .data-updated {
   margin: 0 0 0.5rem;
