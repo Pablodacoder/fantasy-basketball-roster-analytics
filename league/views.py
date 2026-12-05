@@ -2,17 +2,14 @@ from django.shortcuts import render, redirect, get_object_or_404
 from django.db.models import Q
 from django.http import HttpResponse
 from engine import player
-from nba.models import Player, Injury, BoxScore
+from nba.models import Player, Injury
 from league.models import RosterList
 from trade_analyzer.fiveStarMap import evaluate_trade_differential
 from .utils.trade_stats import CATEGORY_LABELS, NotEnoughGames, side_baseline, build_results
 from .utils.filters import player_model_filter, roster_player_model_filter
+from .utils.details import get_player_details
 
-import pandas as pd
-import plotly.express as px
-from plotly.offline import plot
-
-MAX_PLAYERS_PER_SIDE = 4  # change to 5 if the group decides to
+MAX_PLAYERS_PER_SIDE = 5
 
 # Create your views here.
 def home(request):
@@ -106,46 +103,7 @@ def refresh_search(request):
     return render(request, "partials/search_list.html", context)
 
 def player_details(request, p_id):
-    p = get_object_or_404(Player, id=p_id)
-    
-    box_scores = BoxScore.objects.filter(player=p).filter(game__game_date__gte="2026-10-01").values(
-        'game__game_date', 'minutes', 'pts', 'reb', 'ast', 'stl', 'blk'
-    )
-    
-    columns = ['date', 'minutes', 'pts', 'reb', 'ast', 'stl', 'blk']
-    
-    plot_div = None  # stays None if he hasn't played yet, and the page says so
-    if box_scores:
-        box_score_df = pd.DataFrame.from_records(box_scores).sort_values(by="game__game_date")
-        box_score_df.columns = columns # Renames columns
-        box_score_df['minutes'] = box_score_df["minutes"].astype(float) # Converts Decimal to float
-        
-        fig = px.line(box_score_df, x='date', y=columns[1:])
-        plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
-
-    score_df = pd.DataFrame(
-        { 
-            "total": box_score_df[columns[1:]].sum(axis=0),
-            "median": box_score_df[columns[1:]].median(axis=0),
-            "mean": box_score_df[columns[1:]].mean(axis=0).round(2),
-            "min": box_score_df[columns[1:]].min(axis=0),
-            "max": box_score_df[columns[1:]].max(axis=0),
-        }
-    )
-
-    print(score_df)
-    
-    df_html = score_df.to_html(
-        classes=[""]
-    )
-    
-    fig = px.line(box_score_df, x='date', y=columns[1:])
-    plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
-    
-    context = { "player": p, 
-                "scores": df_html, 
-                "plot_div": plot_div
-                }
+    context = get_player_details(p_id)
     
     return render(request, "player_details.html", context)
 

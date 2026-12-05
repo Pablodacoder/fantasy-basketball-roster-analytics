@@ -12,5 +12,7 @@
         <p>No games played this season yet.</p>
     {% endif %}
 
-    {{ scores|safe }}
+    {% if scores %}
+        {{ scores|safe }}
+    {% endif %}
 {% endblock %}
