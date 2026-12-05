@@ -84,7 +84,7 @@ def search(request):
     
     player_list = (player_model_filter()
                     .values("id", "full_name", "team__name", "positions")
-                    .order_by("id"))
+                    .order_by("full_name"))
     context = {"player_list": player_list}
     
     return render(request, template, context)
@@ -95,7 +95,7 @@ def refresh_search(request):
         
         player_list = (player_model_filter(post)
                         .values("id", "full_name", "team__name", "positions")
-                        .order_by("id"))
+                        .order_by("full_name"))
     
     context = {"player_list": player_list}
     return render(request, "partials/search_list.html", context)
