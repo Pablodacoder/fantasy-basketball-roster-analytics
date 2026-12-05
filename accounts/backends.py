@@ -10,9 +10,11 @@ class EmailBackend(ModelBackend):
             return None
         User = get_user_model()
         try:
-            # Django's login form calls the field "username", but it holds the email here.
+            # Django's login form calls the field username, but it holds the email here.
             user = User.objects.get(email__iexact=username)
-        except User.DoesNotExist:
+        except (User.DoesNotExist, User.MultipleObjectsReturned):
+            # No account, or two accounts whose emails only differ in capitals
+            # (possible if one was made in the admin). Either way, don't guess.
             User().set_password(password)  # same timing whether or not the email exists
             return None
         if user.check_password(password) and self.user_can_authenticate(user):

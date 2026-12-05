@@ -78,7 +78,7 @@ class GuestContextTests(TestCase):
 
 
 class PageBugTests(TestCase):
-    """Bugs found while checking Milestone 3 (Dec 3)."""
+    """Bugs found while checking Milestone 3."""
 
     def setUp(self):
         self.team = Team.objects.create(id=1610612752, abbreviation="NYK", name="New York Knicks")
@@ -154,8 +154,9 @@ class RosterHtmxTests(TestCase):
         self.assertFalse(PlayerList.objects.get(id=self.player).recruited)
 
     def test_filtered_list_buttons_know_the_roster(self):
-        page = self.client.post("/refresh_list", {"name_filter": "Jalen",
-                                                  "form_roster": self.roster.id}).content.decode()
+        # The filter form sends a GET (Eugene's Dec 4 change)
+        page = self.client.get("/refresh_list", {"name_filter": "Jalen",
+                                                 "form_roster": self.roster.id}).content.decode()
         self.assertIn(f'"form_roster": "{self.roster.id}"', page)
 
     def test_roster_page_uses_htmx_and_confirms_removal(self):
@@ -176,3 +177,21 @@ class SearchLayoutTests(TestCase):
         self.assertNotIn("width: 50%", page)
         self.assertIn('>Jalen Brunson</a>', page)
         self.assertIn("PG, SG", page)
+
+
+class RosterSelectRegressionTests(TestCase):
+    """Crashes found after a refactor."""
+
+    def test_visiting_update_directly_does_not_crash(self):
+        self.assertEqual(self.client.get("/update").status_code, 302)
+
+    def test_roster_filter_works(self):
+        team = Team.objects.create(id=1610612752, abbreviation="NYK", name="New York Knicks")
+        Player.objects.create(id=1, full_name="Jalen Brunson", team=team, positions=["PG"])
+        Player.objects.create(id=2, full_name="Josh Hart", team=team, positions=["SG"])
+        roster = RosterList.objects.create(name="Mine")
+        page = self.client.get("/refresh_list", {"name_filter": "Jalen", "form_roster": roster.id},
+                               headers={"HX-Request": "true"}).content.decode()
+        self.assertIn("Jalen Brunson", page)
+        self.assertNotIn("Josh Hart", page)
+        self.assertIn('id="list-1"', page)
