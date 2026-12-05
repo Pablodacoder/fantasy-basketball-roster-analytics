@@ -3,10 +3,10 @@ from django.db.models import Q
 from django.http import HttpResponse
 from engine import player
 from nba.models import Player, Injury, BoxScore
-from league.models import PlayerList, RosterList
+from league.models import RosterList
 from trade_analyzer.fiveStarMap import evaluate_trade_differential
 from .trade_stats import CATEGORY_LABELS, NotEnoughGames, side_baseline, build_results
-from .filters import player_model_filter, playerlist_model_filter
+from .filters import player_model_filter, roster_player_model_filter
 
 import pandas as pd
 import plotly.express as px
@@ -33,7 +33,7 @@ def roster_select(request):
 def roster(request, r_id):
     template = 'roster.html'
     roster = get_object_or_404(RosterList, id=r_id)
-    pl = playerlist_model_filter(request.GET)
+    pl = roster_player_model_filter(request.POST, roster.to_id_list()).values("id", "full_name", "team__name", "positions", "recruited")
     
     return render(request, template, {"db_pl": pl, "roster": roster})
 
@@ -46,42 +46,36 @@ def update_player(request):
         roster = get_object_or_404(RosterList, id=r_id)
         
         pos = post.get("position")
-
+        
+        # Remove player from roster
         if post.get("action") == "remove":
             p_id = int(post.get("form_player"))
-            p = PlayerList.objects.get_player_by_id(p_id)
-            p.toggle_status()
+            
             roster.remove_from_roster(p_id)
-            #roster.clear_roster()
+        # Add player to roster
         elif post.get("action") == "add":
             p_id = int(post.get("form_player"))
-            p = PlayerList.objects.get_player_by_id(p_id)
+            p = get_object_or_404(Player, id=p_id)
+            
             result = roster.add_to_roster(p.id, pos)
             if result == 0:
-                p.add_to_roster()
+                print("Successfully added to roster")
+        # Remove player from roster slot
         elif post.get("remove"):
             slot = post.get("remove")
-            player_in_slot = roster.to_dict().get(slot)
+            
             roster.remove_slot(slot)
-            if player_in_slot is not None:
-                # Free the player too, or he stays marked as on a roster
-                PlayerList.objects.filter(id=player_in_slot).update(recruited=False)
-
-        if request.htmx:
-            # HTMX pattern: send back only the roster area, which HTMX swaps in.
-            # The filters come along too, so the list stays filtered.
-            roster.refresh_from_db()
-            context = {"player_list": playerlist_model_filter(post), "roster": roster}
-            return render(request, "partials/roster_area.html", context)
-
-    return redirect("roster", r_id=r_id)
+            
+    # Update player list
+    player_list = roster_player_model_filter(post, roster.to_id_list()).values("id", "full_name", "team__name", "positions", "recruited")
+        
+    context = {"player_list": player_list, "roster": roster}
+    return render(request, "partials/roster_area.html", context)
 
 def refresh_list(request):
     pl, roster = [], None
-    if request.method == "POST":
-        player_list = (playerlist_model_filter(request.POST)
-                    .values("id_id", "id__full_name", "id__team__abbreviation", "id__positions", "recruited", "id__is_active")
-                    .order_by("id_id"))
+    if request.method == "GET":
+        player_list = roster_player_model_filter(request.POST, roster.to_id_list())
         roster = RosterList.objects.filter(id=request.POST.get("form_roster") or 0).first()
     return render(request, "partials/player_list.html", {"player_list": player_list, "roster": roster})
 

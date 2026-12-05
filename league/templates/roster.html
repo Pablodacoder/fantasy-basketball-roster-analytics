@@ -3,9 +3,11 @@
 {% block title %}{{ roster.name }} Roster{% endblock %}
 
 {% block content %}
+    <a href="{% url 'roster_select' %}">Back</a>
+
     {# Filters re-run after typing stops. "#roster-filters" keeps a row's position dropdown from triggering them. #}
     <form   id="roster-filters"
-            hx-post="{% url 'refresh_list' %}"
+            hx-get="{% url 'refresh_list' %}"
             hx-trigger="input changed delay:300ms from:#roster-filters input,
                         change from:#roster-filters select,
                         reset delay:1ms"
@@ -15,7 +17,7 @@
         {% include "partials/search_filter.html" %}
     </form>
 
-    <a href="{% url 'roster_select' %}">Back</a>
+    
 
     {# Add/Remove swap everything in here, so the list and the roster always agree #}
     <div id="roster-area">

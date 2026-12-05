@@ -106,11 +106,18 @@ class RosterList(models.Model):
     def to_list(self):
         return [self.PG, self.SG, self.SF, self.PF, self.C, self.G, self.F, self.UTIL, self.BN, self.IR]
     
+    def to_id_list(self):
+        player_ids = []
+        for player in self.to_list():
+            if player is not None:
+                player_ids.append(player.id)
+        return player_ids
+    
     def add_to_roster(self, player: Player | int, position: str):
         # Returns 0 if success
         # Returns 1 if fail
         if type(player) is int:
-            player = Player.objects.get(player)
+            player = Player.objects.get(id=player)
 
         slot = getattr(self, position)
         if slot is None:
@@ -120,7 +127,6 @@ class RosterList(models.Model):
         return 1
         
     def remove_from_roster(self, p_id: int):
-        print(f"Attempting to remove {p_id}")
         positions = ["PG", "SG", "SF", "PF", "C", "G", "F", "UTIL", "BN", "IR"]
         for position in positions:
             slot = getattr(self, position)

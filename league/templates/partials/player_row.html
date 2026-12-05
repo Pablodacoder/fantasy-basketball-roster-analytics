@@ -1,12 +1,12 @@
 {# One player in the roster page's list. The buttons send HTMX requests instead of submitting a form. #}
 <tr id="list-{{ player.id_id }}">
-  <td>{{ player.id__full_name }}</td>
-  <td>{{ player.id__team__abbreviation }}</td>
-  <td>{{ player.id__positions|join:", " }}</td>
+  <td>{{ player.full_name }}</td>
+  <td>{{ player.team__name }}</td>
+  <td>{{ player.positions|join:", " }}</td>
   <td>{% if player.recruited %}On a roster{% else %}Free{% endif %}</td>
   <td>
     <select name="position">
-      {% for position in player.id__positions %}
+      {% for position in player.positions %}
         <option value="{{ position }}">{{ position }}</option>
       {% empty %}
         <option value="">No positions</option>
@@ -16,13 +16,13 @@
   <td>
     {% if player.recruited %}
       <button hx-post="{% url 'update' %}"
-              hx-vals='{"action": "remove", "form_player": "{{ player.id_id }}", "form_roster": "{{ roster.id }}"}'
+              hx-vals='{"action": "remove", "form_player": "{{ player.id }}", "form_roster": "{{ roster.id }}"}'
               hx-include="#roster-filters"
               hx-target="#roster-area"
-              hx-confirm="Remove {{ player.id__full_name }} from your roster?">Remove</button>
+              hx-confirm="Remove {{ player.full_name }} from your roster?">Remove</button>
     {% else %}
       <button hx-post="{% url 'update' %}"
-              hx-vals='{"action": "add", "form_player": "{{ player.id_id }}", "form_roster": "{{ roster.id }}"}'
+              hx-vals='{"action": "add", "form_player": "{{ player.id }}", "form_roster": "{{ roster.id }}"}'
               hx-include="closest tr, #roster-filters"
               hx-target="#roster-area">Add</button>
     {% endif %}
