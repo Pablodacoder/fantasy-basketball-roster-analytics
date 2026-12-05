@@ -3,7 +3,6 @@ from nba.models import Player, BoxScore
 
 import pandas as pd
 import plotly.express as px
-from plotly.offline import plot
 
 def convert_box_scores_to_df(box_scores, columns):
     box_score_df = pd.DataFrame(columns=columns)
@@ -26,6 +25,27 @@ def calc_stats(box_score_df, columns):
     )
     return score_df
 
+def create_plot(box_score_df, columns):
+    fig = px.line(box_score_df, 
+                    x='date', y=columns, 
+                    markers=True,
+                )
+    
+    # Calculates the earliest Monday
+    first_date = pd.to_datetime(box_score_df["date"]).min()
+    monday = first_date.to_period("W-SUN").start_time
+    
+    # Starts the chart on a Monday
+    fig.update_xaxes(
+        tick0=monday,
+        dtick=(7 * 24 * 60 * 60 * 1000) # One week
+    )
+    
+    plot_div = fig.to_html(full_html=False, 
+                            include_plotlyjs='cdn', 
+                            config={'displaylogo': False})
+    return plot_div
+
 def get_player_details(p_id: int):
     columns = ['date', 'minutes', 'pts', 'reb', 'ast', 'stl', 'blk']
     
@@ -34,7 +54,7 @@ def get_player_details(p_id: int):
         'game__game_date', 'minutes', 'pts', 'reb', 'ast', 'stl', 'blk'
     )#.filter(game__game_date__lt="2025-01-01")
     
-    # Exits early if he has not played yet
+    # Exits early if the player has not played yet
     if not box_scores.exists():
         context = {"player": p, "scores": None, "plot_div": None}
         return context
@@ -43,8 +63,7 @@ def get_player_details(p_id: int):
     box_score_df = convert_box_scores_to_df(box_scores, columns)
 
     # Creates plotly chart of the player's scores
-    fig = px.line(box_score_df, x='date', y=columns[1:], markers=True)
-    plot_div = plot(fig, output_type='div', include_plotlyjs='cdn')
+    plot_div = create_plot(box_score_df, columns[1:])
 
     # Gets the player's Totals, Median, Mean, Min, and Max scores for the season
     score_df = calc_stats(box_score_df, columns[1:])
