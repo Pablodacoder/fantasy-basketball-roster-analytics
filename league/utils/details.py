@@ -44,6 +44,10 @@ def create_plot(box_score_df, columns):
                     markers=True,
                 )
     
+    fig.update_traces(
+        hovertemplate=None,
+    )
+    
     # Calculates the earliest Monday
     first_date = pd.to_datetime(box_score_df["Date"]).min()
     monday = first_date.to_period("W-SUN").start_time
@@ -57,7 +61,8 @@ def create_plot(box_score_df, columns):
     fig.update_layout(
         xaxis_title="Date",
         yaxis_title="Score",
-        legend_title_text="Stats"
+        legend_title_text="Stats",
+        hovermode='x unified',
     )
     
     plot_div = fig.to_html(full_html=False, 
@@ -70,7 +75,7 @@ def get_player_details(p_id: int):
     box_scores = BoxScore.objects.filter(player=p).filter(game__game_date__gte="2026-10-01").values(
         *list(column_names)
     )#.filter(game__game_date__lt="2025-01-01")
-    
+
     # Exits early if the player has not played yet
     if not box_scores.exists():
         context = {"player": p, "scores": None, "plot_div": None}
