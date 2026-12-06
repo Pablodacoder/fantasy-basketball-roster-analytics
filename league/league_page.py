@@ -119,6 +119,7 @@ def league_page(request):
                 message, changed = "Marked as available.", True
 
     page = page_context(context, data.get("q", "").strip(), message, error)
+    page["active_roster_name"] = context.get("_roster_name")
     template = "partials/league_area.html" if request.htmx else "league.html"
     response = render(request, template, page)
     if changed:

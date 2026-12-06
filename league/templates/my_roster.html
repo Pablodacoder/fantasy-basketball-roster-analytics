@@ -4,6 +4,7 @@
 
 {% block content %}
     <h1>My Roster</h1>
+    {% include "partials/roster_bar.html" %}
 
     {# Filters redraw the roster area after typing stops, or when a filter changes #}
     <form id="roster-filters"

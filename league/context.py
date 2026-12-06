@@ -1,5 +1,5 @@
 """
-The guest context cookie (plan Key decision 4 and Appendix B.2).
+The guest context cookie.
 
 Every view that projects or evaluates anything starts with:
 
@@ -10,7 +10,7 @@ and every view that changes something ends with:
     save_context(response, context)
 
 For a guest, the context lives only in a signed cookie in their browser,
-so nothing about them is stored on our server (NFR4).
+so nothing about them is stored on our server.
 """
 from copy import deepcopy
 
@@ -18,12 +18,12 @@ from django.conf import settings
 from django.core import signing
 
 COOKIE_NAME = "fbra_ctx"
-SALT = "league.context"  # keeps this signature from being reused for anything else
+SALT = "league.context"  # keeps this from being reused for anything else
 VERSION = 1              # increase this if the shape below ever changes
 
 WINDOWS = ("1w", "2w", "ros")  # next week, next 2 weeks, rest of season
 
-# Default lineup from requirements(14 slots)
+# Default lineup from requirements
 DEFAULT_SLOTS = ["PG", "SG", "SF", "PF", "C", "G", "F",
                  "UTIL", "UTIL", "UTIL", "BN", "BN", "BN", "IR"]
 
@@ -41,15 +41,27 @@ _DEFAULT = {
 
 
 def default_context():
-    """A brand new guest: empty roster, Standard Points, 1-week window."""
+    """A brand new guest: empty roster, Standard Points, 1 week window."""
     # so changing one guest's roster can never change the default
     return deepcopy(_DEFAULT)
 
 
 def get_context(request):
     """Return this visitor's context, or a fresh default one."""
-    # TODO (Milestone 4): for a logged in user, build this same dict from
-    # their saved Roster instead of the cookie. Until then, everyone uses the cookie.
+    context = _read_cookie(request)
+    context.pop("_roster_id", None)       # these two only ever come from the database
+    context.pop("_roster_name", None)
+
+    user = getattr(request, "user", None)
+    if user is not None and user.is_authenticated:
+        # Logged in: the roster, managers, and taken players come from their
+        # saved roster instead. Window and scoring still come from the cookie.
+        from league.saved_rosters import load_into_context
+        load_into_context(request, context)
+    return context
+
+
+def _read_cookie(request):
     raw = request.COOKIES.get(COOKIE_NAME)
     if not raw:
         return default_context()
@@ -66,11 +78,25 @@ def get_context(request):
 
 
 def save_context(response, context):
-    """Write the context into the guest's cookie on the way out."""
+    """Save the context on the way out: the database for logged in users, the cookie for everyone."""
+    cookie_context = context
+    roster_id = context.get("_roster_id")
+    if roster_id is not None:
+        # get_context only sets _roster_id to one of this user's own rosters
+        from league.models import Roster
+        from league.saved_rosters import write_roster
+        roster = Roster.objects.filter(id=roster_id).first()
+        if roster is not None:
+            write_roster(roster, context)
+        # Keep their roster out of the cookie, so it isn't left behind after they log out
+        empty = default_context()
+        cookie_context = {key: value for key, value in context.items() if not key.startswith("_")}
+        cookie_context.update(roster=empty["roster"], managers=[], taken=[])
+
     response.set_cookie(
         COOKIE_NAME,
-        signing.dumps(context, salt=SALT, compress=True),
-        # No max_age or expires on purpose: the browser deletes it when it closes.
+        signing.dumps(cookie_context, salt=SALT, compress=True),
+        # No max_age or expires on purpose the browser deletes it when it closes.
         httponly=True,                # JavaScript on the page can't read it
         samesite="Lax",               # not sent along with requests from other sites
         secure=not settings.DEBUG,    # HTTPS only once deployed

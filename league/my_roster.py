@@ -110,6 +110,7 @@ def my_roster(request):
                 changed = True
 
     page = area_context(context, data, message, warning)
+    page["active_roster_name"] = context.get("_roster_name")
     template = "partials/my_roster_area.html" if request.htmx else "my_roster.html"
     response = render(request, template, page)
     if changed:
