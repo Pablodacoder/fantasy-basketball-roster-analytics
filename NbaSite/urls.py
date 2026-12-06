@@ -21,6 +21,7 @@ from league import views
 from league.scoring import scoring_view
 from league.my_roster import my_roster
 from league.league_page import league_page
+from league.saved_rosters import saved_rosters_page
 
 urlpatterns = [
     path('', views.home, name='home'),
@@ -36,6 +37,7 @@ urlpatterns = [
     path('scoring', scoring_view, name='scoring'),
     path('my-roster', my_roster, name='my_roster'),
     path('league', league_page, name='league'),
+    path('rosters', saved_rosters_page, name='saved_rosters'),
 
     path('accounts/', include('accounts.urls')),
     path('admin/', admin.site.urls),

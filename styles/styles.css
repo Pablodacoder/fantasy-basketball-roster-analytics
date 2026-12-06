@@ -132,3 +132,53 @@ footer {
   color: #555;
   font-size: 0.9rem;
 }
+
+/* My Roster and League pages */
+.unavailable td {
+  color: #888;               /* grayed out: on a roster or taken */
+}
+.roster-message {
+  padding: 0.5rem;
+  background-color: #e8f4ea;
+  color: #1e4d2b;
+}
+.roster-full, .position-warning {
+  padding: 0.5rem;
+  background-color: #fff3cd;
+  color: #5c4400;
+}
+.position-warning button {
+  margin-right: 0.5rem;
+}
+.slot-name {
+  font-weight: bold;
+  width: 4rem;
+}
+.hide-toggle {
+  display: inline-block;
+  margin: 0 1rem 1rem;
+}
+.league-section {
+  margin-bottom: 1.5rem;
+}
+.batch-bar, .inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.manager-card {
+  border: 1px solid #ccc;
+  padding: 0.5rem;
+  margin-bottom: 0.75rem;
+  max-width: 700px;
+}
+
+/* Saved rosters (S9.3) */
+.roster-bar {
+  margin: 0 0 1rem;
+}
+.active-roster {
+  border: 2px solid #5c4400;
+}

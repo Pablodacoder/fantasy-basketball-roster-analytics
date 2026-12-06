@@ -1,0 +1,6 @@
+{# Which saved roster is being edited, shown on My Roster and League #}
+{% if user.is_authenticated %}
+    <p class="roster-bar">Editing <strong>{{ active_roster_name }}</strong>. <a href="{% url 'saved_rosters' %}">Switch or manage saved rosters</a></p>
+{% else %}
+    <p class="roster-bar hint"><a href="{% url 'accounts:login' %}">Log in</a> or <a href="{% url 'accounts:signup' %}">sign up</a> to save up to 3 rosters.</p>
+{% endif %}
