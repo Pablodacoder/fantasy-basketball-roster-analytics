@@ -1,188 +1,683 @@
+/*
+Site wide styles.
+
+Colors and sizes are set once here as variables, so changing the look of the
+whole site means changing a few lines at the top.
+*/
+:root {
+  --ink: #13233f;          /* navy: top bar, headings, main buttons */
+  --court: #f26b1d;        /* basketball orange: the one accent color */
+  --paper: #f2f4f7;        /* page background */
+  --panel: #ffffff;        /* boxes that hold tables and forms */
+  --line: #dbe1ea;         /* borders and table rules */
+  --text: #1d2635;
+  --muted: #5b6577;
+  --good: #1e7a4c;
+  --good-bg: #e7f4ec;
+  --warn: #7a5200;
+  --warn-bg: #fff4d6;
+  --bad: #b42318;
+  --radius: 10px;
+  --font: "Comic Sans MS", "Chalkboard SE", cursive;   /* iPhones don't have Comic Sans, so they use Chalkboard */
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  background-color: white;
+  background-color: var(--paper);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.5;
 }
 
 main {
-  padding: 1rem 3rem;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 1.5rem 2rem 2rem;
 }
 
-.filter {
-  margin: 1rem;
+/* Headings */
+h1, h2, h3 {
+  color: var(--ink);
+  line-height: 1.2;
+}
+h1 {
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0.25rem 0 0.75rem;
+}
+h2 {
+  font-size: 1.2rem;
+  font-weight: 700;
+  margin: 1.5rem 0 0.6rem;
+}
+h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 1.25rem 0 0.5rem;
+}
+p {
+  max-width: 75ch;
 }
 
-.details.plot {
-  width: 80%;
+a {
+  color: #1f5fbf;
+}
+a:hover {
+  color: var(--ink);
+}
+
+/* Form controls */
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], select {
+  height: 2.3rem;
+  padding: 0 0.65rem;
+  border: 1px solid #c3cbd8;
+  border-radius: 8px;
+  background-color: #fff;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+input:focus, select:focus {
+  border-color: var(--ink);
+}
+input[type="checkbox"], input[type="radio"] {
+  accent-color: var(--court);
+  width: 1rem;
+  height: 1rem;
+  vertical-align: -2px;
+}
+
+/* Buttons: navy for the main action, outlined for actions inside tables and lists */
+button {
+  height: 2.3rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background-color: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+button:hover {
+  background-color: #1f3866;
+}
+td button, li button, .manager-card button, .position-warning button + button,
+button[type="reset"], .roster-bar button {
+  height: 2rem;
+  padding: 0 0.7rem;
+  background-color: #fff;
+  color: var(--ink);
+  border-color: #c3cbd8;
+  font-size: 0.85rem;
+}
+td button:hover, li button:hover, .manager-card button:hover, button[type="reset"]:hover {
+  background-color: #eef2f8;
+  border-color: var(--ink);
+}
+button:disabled, button:disabled:hover {
+  opacity: 0.45;
+  cursor: not-allowed;
+  background-color: #fff;
+  color: var(--muted);
+}
+
+/* Django forms printed with form.as_p (log in, sign up, reset password) */
+form > p > label:first-child {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+form > p > input[type="text"], form > p > input[type="email"], form > p > input[type="password"] {
+  width: 100%;
+  max-width: 360px;
+}
+.helptext {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+ul.errorlist {
+  margin: 0.25rem 0;
+  padding: 0;
+  list-style: none;
+  color: var(--bad);
+  font-size: 0.9rem;
+}
+
+/* Tables */
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+th {
+  padding: 0.55rem 0.6rem;
+  border-bottom: 2px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+  background-color: var(--panel);
+}
+td {
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid #edf0f5;
+  vertical-align: middle;
+}
+tr:last-child td {
+  border-bottom: none;
+}
+tr:hover td {
+  background-color: #f7f9fc;
 }
 
 /* "Data last updated" line, top right of every page */
 .data-updated {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.25rem auto;
   text-align: right;
-  font-size: 0.85rem;
-  color: #555;
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 
-/* Out-of-date / no-data warning */
+/* Out of date or no data warning, right under the top bar */
 .warning-banner {
-  padding: 0.75rem 3rem;
-  background-color: #fff3cd;
-  border-bottom: 1px solid #e0c36c;
-  color: #5c4400;
+  padding: 0.7rem 2rem;
+  background-color: var(--warn-bg);
+  border-bottom: 1px solid #ecd08a;
+  color: var(--warn);
+  font-size: 0.9rem;
+  text-align: center;
 }
 
 footer {
-  padding: 0.5rem 3rem;
-  font-size: 0.8rem;
-  color: #777;
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 0 2rem 2rem;
+  font-size: 0.75rem;
+  color: #8a93a3;
 }
 
-/* Phone screens (375px wide): let the nav bar wrap */
-@media (max-width: 600px) {
-  main, footer, .warning-banner {
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
-  .banner {
-    flex-wrap: wrap;
-    height: auto;
-  }
-  .data-updated {
-    text-align: left;
-  }
-  .name h1 {
-    font-size: 1.4rem;
-    margin: 0.5rem;
-  }
-  nav a, nav .nav-link {
-    display: inline-block;  /* wrapped rows don't overlap */
-    white-space: nowrap;    /* keeps "Log in" on one line */
-    margin: 2px;
-  }
-}
-
-/* Roster page: player list and roster side by side */
-.roster-layout {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-.roster-layout > * {
-  flex: 1 1 320px;           /* each side at least 320px */
-  border: 1px solid #ccc;
-  padding: 0.5rem;
-}
-.player-container {
-  max-height: 400px;
-  overflow-y: auto;
-}
-.roster-layout table {
-  width: 100%;
-}
-.empty-slot {
-  color: #999;
-}
-
-/* Search page results: full width on phones */
-.search-results {
-  max-width: 700px;
-  border: 1px solid #ccc;
-  padding: 0.5rem;
-}
-.search-results table {
-  width: 100%;
-}
-
-/* Scoring page */
-.scoring-section {
-  margin-bottom: 1.5rem;
-}
-.scoring-section h2 {
-  font-size: 1.1rem;
-  margin-bottom: 0.5rem;
-}
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 0.5rem 1rem;
-  max-width: 700px;
-}
-.stat-row label {
-  display: inline-block;
-  width: 3rem;
-  font-weight: bold;
-}
-.stat-row input {
-  width: 5rem;
-}
-.has-error input {
-  border: 2px solid #b00020;
-}
-.field-error {
-  display: block;
-  color: #b00020;
-  font-size: 0.85rem;
-}
-.edited-note {
-  margin: 0 0.5rem;
-  color: #5c4400;
-}
-.category-warning {
-  padding: 0.5rem;
-  background-color: #fff3cd;
-  color: #5c4400;
-}
+/* Small grey helper text */
 .hint {
-  color: #555;
-  font-size: 0.9rem;
+  color: var(--muted);
+  font-size: 0.88rem;
 }
 
-/* My Roster and League pages */
-.unavailable td {
-  color: #888;               /* grayed out: on a roster or taken */
-}
+/* Messages after an action */
 .roster-message {
-  padding: 0.5rem;
-  background-color: #e8f4ea;
-  color: #1e4d2b;
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid var(--good);
+  border-radius: 6px;
+  background-color: var(--good-bg);
+  color: var(--good);
 }
-.roster-full, .position-warning {
-  padding: 0.5rem;
-  background-color: #fff3cd;
-  color: #5c4400;
+.roster-full, .position-warning, .category-warning {
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid #d9a21b;
+  border-radius: 6px;
+  background-color: var(--warn-bg);
+  color: var(--warn);
+}
+.position-warning p {
+  margin-top: 0;
 }
 .position-warning button {
   margin-right: 0.5rem;
 }
+.field-error {
+  display: block;
+  color: var(--bad);
+  font-size: 0.88rem;
+}
+p.field-error {
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid var(--bad);
+  border-radius: 6px;
+  background-color: #fdecea;
+}
+
+/* Search filters (Search and My Roster pages) */
+.filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+.filter input[type="text"] {
+  flex: 1 1 220px;
+}
+
+/* White boxes that hold the big tables */
+.player-container, .roster-container, .search-results {
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.player-container {
+  max-height: 520px;
+  overflow: auto;             /* scrolls down, and sideways on narrow phones */
+}
+td select {
+  max-width: 10rem;
+}
+.player-container th {
+  position: sticky;           /* column names stay put while the list scrolls */
+  top: 0;
+  z-index: 1;
+}
+
+/* Players who are on a roster or taken are greyed out */
+.unavailable td {
+  color: #8f98a8;
+}
+
+/* My Roster: player list and roster side by side */
+.roster-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  align-items: flex-start;
+}
+.roster-layout > .player-container {
+  flex: 3 1 420px;
+}
+.roster-layout > .roster-container {
+  flex: 2 1 320px;
+  padding: 0.25rem 0.5rem 0.5rem;
+}
+.roster-container h2 {
+  margin: 0.75rem 0.6rem 0.5rem;
+}
 .slot-name {
-  font-weight: bold;
-  width: 4rem;
+  width: 4.5rem;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.empty-slot {
+  color: #a3abb9;
+  font-style: italic;
 }
 .hide-toggle {
-  display: inline-block;
-  margin: 0 1rem 1rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 1rem;
+  color: var(--muted);
 }
+
+/* Old roster page from Milestone 1 */
+.roster-layout > div:not(.player-container):not(.roster-container) {
+  flex: 1 1 320px;
+  padding: 0.5rem;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+/* Search page */
+.search-results {
+  max-width: 760px;
+}
+.details.plot {
+  width: 100%;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+/* Which saved roster you're editing (My Roster and League) */
+.roster-bar {
+  display: inline-block;
+  margin: 0 0 1rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background-color: var(--panel);
+  font-size: 0.9rem;
+}
+.roster-bar.hint {
+  font-size: 0.88rem;
+}
+
+/* League page */
 .league-section {
-  margin-bottom: 1.5rem;
+  margin-bottom: 2rem;
 }
 .batch-bar, .inline-form {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
-  margin-bottom: 0.5rem;
+  margin-bottom: 0.6rem;
 }
 .manager-card {
-  border: 1px solid #ccc;
-  padding: 0.5rem;
+  max-width: 760px;
   margin-bottom: 0.75rem;
-  max-width: 700px;
+  padding: 0.85rem 1rem;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.manager-card p {
+  margin: 0 0 0.5rem;
+}
+.manager-card ul, .league-section > ul {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.manager-card li, .league-section > ul > li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-top: 1px solid #edf0f5;
+}
+.league-section > ul {
+  max-width: 760px;
+  padding: 0.25rem 1rem;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.league-section > ul > li:first-child, .manager-card li:first-child {
+  border-top: none;
+}
+.manager-card li button, .league-section li button {
+  margin-left: auto;
 }
 
-/* Saved rosters (S9.3) */
-.roster-bar {
-  margin: 0 0 1rem;
-}
+/* The saved roster or profile you're using right now */
 .active-roster {
-  border: 2px solid #5c4400;
+  border-color: var(--court);
+  box-shadow: inset 4px 0 0 var(--court);
+}
+.edited-note {
+  display: inline-block;
+  margin: 0 0.5rem;
+  padding: 0.05rem 0.5rem;
+  border-radius: 999px;
+  background-color: #fde6d8;
+  color: #9a3d07;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* Scoring page */
+.scoring-section {
+  max-width: 760px;
+  margin-bottom: 1rem;
+  padding: 0.25rem 1.1rem 1rem;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.scoring-section h2 {
+  margin: 0.9rem 0 0.6rem;
+  font-size: 1.05rem;
+}
+.scoring-section > label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-right: 1.25rem;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.6rem 1rem;
+}
+.stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.stat-row label {
+  width: 2.8rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+.stat-row input {
+  width: 5.5rem;
+}
+.has-error input {
+  border: 2px solid var(--bad);
+}
+label.category {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Trade page */
+.trade-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  max-width: 760px;
+}
+.trade-side {
+  padding: 0.25rem 1.1rem 0.75rem;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.trade-side h2 {
+  margin-top: 0.9rem;
+}
+.trade-side select {
+  width: 100%;
+}
+.trade-side p {
+  margin: 0.45rem 0;
+}
+.trade-give {
+  border-top: 4px solid var(--bad);
+}
+.trade-get {
+  border-top: 4px solid var(--good);
+}
+.trade-options {
+  max-width: 760px;
+  margin-top: 1rem;
+  padding: 0.25rem 1.1rem 1rem;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.trade-options h3 {
+  margin-top: 0.9rem;
+}
+.chip-list {
+  line-height: 2;
+}
+.chip-list label {
+  margin-right: 0.75rem;
+  cursor: pointer;
+}
+.stats-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.stats-from input[type="number"] {
+  width: 5.5rem;
+}
+.trade-submit {
+  margin-top: 1rem;
+}
+.trade-submit button {
+  height: 2.7rem;
+  padding: 0 1.5rem;
+  font-size: 1rem;
+}
+.trade-error {
+  color: var(--bad);
+  font-weight: 700;
+}
+.trade-result {
+  max-width: 760px;
+  margin-top: 1.5rem;
+  padding: 0.25rem 1.1rem 1rem;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--court);
+  border-radius: var(--radius);
+}
+.trade-overall {
+  font-size: 1.1rem;
+}
+
+/* Star ratings: yellow stars for the score, grey for the rest */
+.stars {
+  font-size: 1.15em;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+.star-on {
+  color: #f5b301;            /* yellow */
+}
+.star-off {
+  color: #d5dbe5;            /* light grey */
+}
+.stars-number {
+  margin-left: 0.35rem;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+
+/* Home page */
+.home-hero {
+  max-width: 760px;
+  padding: 2.5rem 0 1.5rem;
+}
+.home-hero h1 {
+  font-size: 2.8rem;
+  line-height: 1.1;
+}
+.home-hero p {
+  font-size: 1.1rem;
+  color: var(--muted);
+}
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1.5rem 0 0.5rem;
+}
+.button-link {
+  display: inline-flex;
+  align-items: center;
+  height: 2.7rem;
+  padding: 0 1.2rem;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background-color: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.button-link:hover {
+  background-color: #1f3866;
+  color: #fff;
+}
+.button-link.secondary {
+  background-color: #fff;
+  color: var(--ink);
+  border-color: #c3cbd8;
+}
+.button-link.secondary:hover {
+  background-color: #eef2f8;
+  color: var(--ink);
+}
+.home-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1.5rem;
+  max-width: 900px;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--line);
+}
+.home-steps h2 {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+}
+.home-steps p {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* Phone screens (375px wide) */
+@media (max-width: 600px) {
+  main {
+    padding: 1rem 1rem 1.5rem;
+  }
+  footer {
+    padding: 0 1rem 1.5rem;
+  }
+  .warning-banner {
+    padding: 0.6rem 1rem;
+  }
+  h1 {
+    font-size: 1.55rem;
+  }
+  .home-hero h1 {
+    font-size: 2rem;
+  }
+  .data-updated {
+    text-align: left;
+  }
+  .trade-sides {
+    grid-template-columns: 1fr;
+  }
+  .player-container {
+    max-height: 440px;
+  }
+  td select {
+    max-width: 6.8rem;
+    font-size: 0.85rem;
+  }
+  /* My Roster and League on a phone: hide the Team column so the buttons fit on screen */
+  .roster-layout .player-container th:nth-child(2),
+  .roster-layout .player-container td:nth-child(2),
+  .league-section .player-container th:nth-child(3),
+  .league-section .player-container td:nth-child(3) {
+    display: none;
+  }
+  td button {
+    height: auto;
+    min-height: 2rem;
+    padding: 0.25rem 0.55rem;
+    white-space: normal;      /* "Make available" can wrap to two lines */
+  }
+  .roster-bar {
+    border-radius: 12px;
+  }
+  td, th {
+    padding: 0.4rem 0.4rem;
+  }
+}
+
+/* The Add button on My Roster is the main action in its row, so it stays navy */
+td button.add-button {
+  background-color: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+td button.add-button:hover {
+  background-color: #1f3866;
 }

@@ -1,0 +1,2 @@
+{# Shows a rating from 1 to 5 as stars: yellow for the score, grey for the rest. Use with value=... #}
+<span class="stars">{% for i in "12345" %}{% if forloop.counter <= value %}<span class="star-on">★</span>{% else %}<span class="star-off">★</span>{% endif %}{% endfor %}</span>
