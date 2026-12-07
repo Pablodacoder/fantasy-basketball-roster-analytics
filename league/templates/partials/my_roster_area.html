@@ -1,4 +1,4 @@
-{# The part of My Roster that every action re-draws (HTMX partial) #}
+{# The part of My Roster that every action redraws (HTMX partial) #}
 {% if message %}
     <p class="roster-message" role="status">{{ message }}</p>
 {% endif %}
@@ -57,7 +57,7 @@
                             </select>
                         </td>
                         <td>
-                            <button hx-post="{% url 'my_roster' %}"
+                            <button class="add-button" hx-post="{% url 'my_roster' %}"
                                     hx-vals='{"action": "add", "player": "{{ row.player.id }}"}'
                                     hx-include="closest tr, #roster-filters" hx-target="#roster-area">Add</button>
                         </td>

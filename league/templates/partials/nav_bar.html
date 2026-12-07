@@ -1,33 +1,37 @@
 {% comment %}
-Put this line in head 
+Put this line in head
 {% include "partials/nav_bar.html" with page=request.resolver_match.url_name %}
 {% endcomment %}
 <div class="banner">
-  <div class="name"><h1>NBA TRADE EVALUATOR</h1></div>
+  <a class="brand" href="{% url 'home' %}">
+    <span class="brand-name">NBA Trade Evaluator</span>
+  </a>
   <nav class="nav-tabs">
-    <a class="nav-link {% if page == 'home' %}active{% endif %}" 
+    <a class="nav-link {% if page == 'home' %}active{% endif %}"
       href="{% url 'home' %}">Home</a>
-    <a class="nav-link {% if page == 'search' or page == 'player_details' %}active{% endif %}" 
+    <a class="nav-link {% if page == 'search' or page == 'player_details' %}active{% endif %}"
       href="{% url 'search' %}">Search</a>
-    <a class="nav-link {% if page == 'trade' %}active{% endif %}" 
+    <a class="nav-link {% if page == 'trade' %}active{% endif %}"
       href="{% url 'trade' %}">Trade</a>
-    <a class="nav-link {% if page == 'my_roster' %}active{% endif %}" 
+    <a class="nav-link {% if page == 'my_roster' %}active{% endif %}"
       href="{% url 'my_roster' %}">My Roster</a>
-    <a class="nav-link {% if page == 'league' %}active{% endif %}" 
+    <a class="nav-link {% if page == 'league' %}active{% endif %}"
       href="{% url 'league' %}">League</a>
-    <a class="nav-link {% if page == 'scoring' %}active{% endif %}" 
+    <a class="nav-link {% if page == 'scoring' %}active{% endif %}"
       href="{% url 'scoring' %}">Scoring</a>
 
-    {# Account links: shows Log in / Sign up when logged out, name and Log out when logged in #}
+    {# Account links: Log in and Sign up when logged out, name and Log out when logged in #}
+    <span class="nav-account">
     {% if user.is_authenticated %}
       <a class="nav-link {% if page == 'account' or page == 'delete' %}active{% endif %}" href="{% url 'accounts:account' %}">Hi, {{ user.username }}</a>
-      <form method="post" action="{% url 'accounts:logout' %}" style="display:inline">
+      <form method="post" action="{% url 'accounts:logout' %}" class="nav-logout">
         {% csrf_token %}
         <button type="submit" class="nav-link">Log out</button>
       </form>
     {% else %}
       <a class="nav-link {% if page == 'login' %}active{% endif %}" href="{% url 'accounts:login' %}">Log in</a>
-      <a class="nav-link {% if page == 'signup' %}active{% endif %}" href="{% url 'accounts:signup' %}">Sign up</a>
+      <a class="nav-link nav-signup {% if page == 'signup' %}active{% endif %}" href="{% url 'accounts:signup' %}">Sign up</a>
     {% endif %}
+    </span>
   </nav>
 </div>

@@ -1,17 +1,40 @@
 {% extends "base.html" %}
 
-{% block title %}Home Page{% endblock %}
+{% block title %}NBA Trade Evaluator{% endblock %}
 
 {% block content %}
-    <h1>Home Page!</h1>
+    <section class="home-hero">
+        <h1>Know what a trade does to your team before you accept it.</h1>
+        <p>
+            Pick the players on each side, choose the stats your league counts,
+            and get a star rating for every category.
+        </p>
+        <div class="home-actions">
+            <a class="button-link" href="{% url 'trade' %}">Evaluate a trade</a>
+            <a class="button-link secondary" href="{% url 'my_roster' %}">Set up my roster</a>
+        </div>
+        {% if user.is_authenticated %}
+            <p class="hint">Welcome back, {{ user.username }}.</p>
+        {% else %}
+            <p class="hint">
+                <a href="{% url 'accounts:login' %}">Log in</a> or <a href="{% url 'accounts:signup' %}">sign up</a>
+                to save up to 3 rosters and get to them from any device.
+            </p>
+        {% endif %}
+    </section>
 
-    {% if user.is_authenticated %}
-        <p>Welcome back, {{ user.username }}!</p>
-    {% else %}
-        <p><a href="{% url 'accounts:login' %}">Log in</a> or <a href="{% url 'accounts:signup' %}">sign up</a> to save your rosters.</p>
-    {% endif %}
-
-    <form action="{% url 'trade' %}">
-        <button>Enter site</button>
-    </form>
+    <section class="home-steps">
+        <div>
+            <h2><a href="{% url 'scoring' %}">Scoring</a></h2>
+            <p>Match your league: points or 9 category, with your own point values.</p>
+        </div>
+        <div>
+            <h2><a href="{% url 'my_roster' %}">My Roster</a></h2>
+            <p>Fill your 14 spots. Players who can't play a slot are kept out of it.</p>
+        </div>
+        <div>
+            <h2><a href="{% url 'league' %}">League</a></h2>
+            <p>Track the other managers' teams so you only see players you can get.</p>
+        </div>
+    </section>
 {% endblock %}

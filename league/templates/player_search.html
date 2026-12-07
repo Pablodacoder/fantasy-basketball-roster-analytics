@@ -3,6 +3,7 @@
 {% block title %}Search{% endblock %}
 
 {% block content %}
+<h1>Search players</h1>
 <form   hx-get="{% url 'refresh_search' %}"
         hx-trigger="keyup changed delay:100ms from:input, 
                     change from:select, 

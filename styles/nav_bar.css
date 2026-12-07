@@ -1,45 +1,104 @@
 /*
-Need to include at the top of the html
-{% load static %}
-
-it is then linked with
-<link rel="stylesheet" href={% static 'nav_bar.css' %}>
+The top bar on every page: the site name on the left, page links on the right.
+Linked in base.html with
+<link rel="stylesheet" href="{% static 'nav_bar.css' %}">
 */
 
 .banner {
   display: flex;
-  background-color: maroon;
-  height: 50px;
   align-items: center;
+  gap: 1.5rem;
+  padding: 0 2rem;
+  min-height: 60px;
+  background-color: var(--ink);
+  border-bottom: 4px solid var(--court);   /* the orange baseline under the bar */
 }
 
-.name {
-  color: white;
+/* Site name */
+.brand {
+  display: flex;
+  align-items: center;
+  color: #fff;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.brand:hover {
+  color: #fff;               /* stays white when you point at it */
+}
+.brand-name {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
-nav a {
-  color: beige;
-  padding: 10px;
-  margin: 5px;
+.nav-tabs {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 0.25rem;
 }
 
-.active {
-  color: aliceblue;
-  font-weight: bold;
-  background-color: darkslategray;
-  border: 1px solid black;
+.nav-tabs .nav-link {
+  display: inline-block;
+  padding: 1.15rem 0.7rem 1rem;
+  color: #c9d2e3;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -4px;                     /* sits on top of the orange baseline */
 }
-/* Account items in the nav bar: "Hi, name" and the Log out button */
-nav .nav-link {
-  color: beige;
-  padding: 10px;
-  margin: 5px;
+.nav-tabs .nav-link:hover {
+  color: #fff;
+}
+.nav-tabs .nav-link.active {
+  color: #fff;
+  border-bottom-color: #fff;
 }
 
-nav button.nav-link {
+/* Account links sit at the far right */
+.nav-account {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+}
+.nav-logout {
+  display: inline;
+  margin: 0;
+}
+.nav-tabs button.nav-link {
+  height: auto;
+  line-height: inherit;
   background: none;
   border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
   cursor: pointer;
   font: inherit;
-  text-decoration: underline;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.nav-tabs .nav-signup {
+  color: #fff;
+}
+
+/* Phones: the name on its own row, then one row of links you can swipe sideways */
+@media (max-width: 760px) {
+  .banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+  }
+  .brand {
+    padding: 0.8rem 1rem 0.2rem;
+  }
+  .nav-tabs {
+    overflow-x: auto;
+    padding: 0 0.5rem;
+  }
+  .nav-tabs .nav-link {
+    padding: 0.75rem 0.6rem 0.7rem;
+  }
 }
