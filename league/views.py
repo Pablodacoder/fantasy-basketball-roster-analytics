@@ -101,6 +101,12 @@ def refresh_search(request):
     return render(request, "partials/search_list.html", context)
 
 def player_details(request, p_id):
+    if request.htmx:
+        print(request.GET)
+        season_select = request.GET.get("season_select")
+        context = get_player_details(p_id, season_select)
+        return render(request, "partials/details_partial.html", context)
+    
     context = get_player_details(p_id)
     
     return render(request, "player_details.html", context)

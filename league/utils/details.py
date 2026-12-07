@@ -4,6 +4,8 @@ from nba.models import Player, BoxScore
 import pandas as pd
 import plotly.express as px
 
+from .seasons import seasons
+
 # BoxScore field name: Human readable name
 column_names = {    
                 'game__game_date': 'Date', 
@@ -13,7 +15,7 @@ column_names = {
                 'ast': "Assists", 
                 'stl': "Steals", 
                 'blk': "Blocks",
-                }   
+                }
 
 def convert_box_scores_to_df(box_scores, columns):
     names = [column_names.get(k) for k in columns]
@@ -21,6 +23,7 @@ def convert_box_scores_to_df(box_scores, columns):
     box_score_df = pd.DataFrame(columns=names)
     if box_scores:
         box_score_df = pd.DataFrame.from_records(box_scores).sort_values(by="game__game_date")
+        box_score_df['game__game_date'] = pd.to_datetime(box_score_df['game__game_date'])
         box_score_df['minutes'] = box_score_df["minutes"].astype(float) # Converts Decimal to float
         box_score_df.columns = names # Renames columns
     return box_score_df
@@ -40,8 +43,9 @@ def calc_stats(box_score_df: pd.DataFrame, columns):
 
 def create_plot(box_score_df, columns):
     fig = px.line(box_score_df, 
-                    x='Date', y=columns, 
-                    markers=True,
+                    x='Date', 
+                    y=columns, 
+                    markers=True
                 )
     
     fig.update_traces(
@@ -70,9 +74,15 @@ def create_plot(box_score_df, columns):
                             config={'displaylogo': False})
     return plot_div
 
-def get_player_details(p_id: int):
-    p = get_object_or_404(Player, id=p_id)    
-    box_scores = BoxScore.objects.filter(player=p).filter(game__game_date__gte="2026-10-01").values(
+def get_player_details(p_id: int, season: str | None = None):
+    p = get_object_or_404(Player, id=p_id)
+    
+    if season is None:
+        season_start, season_end = seasons["2026-2027"]
+    else:
+        season_start, season_end = seasons[season]
+    
+    box_scores = BoxScore.objects.filter(player=p).filter(game__game_date__gte=season_start).filter(game__game_date__lte=season_end).values(
         *list(column_names)
     )#.filter(game__game_date__lt="2025-01-01")
 
@@ -83,18 +93,14 @@ def get_player_details(p_id: int):
     
     # Convert to Dataframe for easier calculations
     box_score_df = convert_box_scores_to_df(box_scores, list(column_names))
-    print(box_score_df)
 
     # Creates plotly chart of the player's scores
     plot_div = create_plot(box_score_df, list(column_names.values())[1:])
 
     # Gets the player's Totals, Median, Mean, Min, and Max scores for the season
     score_df = calc_stats(box_score_df, list(column_names.values())[1:])
-    print(score_df)
-    
     
     scores = score_df.to_dict(orient='index') # Set orient to 'dict' for 
-    #print(scores)
     
     context = { "player": p, 
                 "scores": scores, 

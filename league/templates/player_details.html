@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load season_tags %}
 
 {% block title %}{{player.full_name}}{% endblock %}
 
@@ -6,24 +7,19 @@
     <h1>Detailed stats for {{player.full_name}}</h1>
     <a href="{% url 'search' %}">Back</a>
 
-    {% if plot_div %}
-        <div class="details plot">
-            {{ plot_div|safe }}
-        </div>
-    {% else %}
-        <p>No games played this season yet.</p>
-    {% endif %}
+    
 
-    <h2>Score Summary</h2>
-    <ul>
-        {% for category, score in scores.items %}
-            <h3>{{category}}</h3>
+    <form   hx-get="{% url 'player_details' player.id %}"
+            hx-trigger="change"
+            hx-target="#details-{{ player.id }}"
+            hx-swap="innerHTML">
+        {% season_select %}
+    </form>
 
-            {% for stat, value in score.items %}
-                <li>{{stat}}: {{value}}</li>
-            {% endfor %}
-        {% endfor %}
-    </ul>
+    <div id="details-{{ player.id }}">
+        {% include 'partials/details_partial.html' %}
+    </div>
+
 
     
 {% endblock %}

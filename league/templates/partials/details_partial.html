@@ -1,0 +1,18 @@
+{% if plot_div %}
+    <div class="details plot">
+        {{ plot_div|safe }}
+    </div>
+{% else %}
+    <p>No games played this season yet.</p>
+{% endif %}
+
+<h2>Score Summary</h2>
+<ul>
+    {% for category, score in scores.items %}
+        <h3>{{category}}</h3>
+
+        {% for stat, value in score.items %}
+            <li>{{stat}}: {{value}}</li>
+        {% endfor %}
+    {% endfor %}
+</ul>
