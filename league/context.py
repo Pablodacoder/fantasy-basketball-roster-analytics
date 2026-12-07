@@ -18,12 +18,12 @@ from django.conf import settings
 from django.core import signing
 
 COOKIE_NAME = "fbra_ctx"
-SALT = "league.context"  # keeps this from being reused for anything else
-VERSION = 1              # increase this if the shape below ever changes
+SALT = "league.context"  # keeps this signature from being reused for anything else
+VERSION = 1
 
 WINDOWS = ("1w", "2w", "ros")  # next week, next 2 weeks, rest of season
 
-# Default lineup from requirements
+# Default lineup from requirements(14 slots)
 DEFAULT_SLOTS = ["PG", "SG", "SF", "PF", "C", "G", "F",
                  "UTIL", "UTIL", "UTIL", "BN", "BN", "BN", "IR"]
 
@@ -49,13 +49,14 @@ def default_context():
 def get_context(request):
     """Return this visitor's context, or a fresh default one."""
     context = _read_cookie(request)
-    context.pop("_roster_id", None)       # these two only ever come from the database
-    context.pop("_roster_name", None)
+    # Keys starting with _ (like _roster_id) only ever come from the database, never the cookie
+    context = {key: value for key, value in context.items() if not key.startswith("_")}
 
     user = getattr(request, "user", None)
     if user is not None and user.is_authenticated:
         # Logged in: the roster, managers, and taken players come from their
-        # saved roster instead. Window and scoring still come from the cookie.
+        # saved roster instead, and scoring from its linked profile if it
+        # has one. The window still comes from the cookie.
         from league.saved_rosters import load_into_context
         load_into_context(request, context)
     return context
@@ -93,10 +94,20 @@ def save_context(response, context):
         cookie_context = {key: value for key, value in context.items() if not key.startswith("_")}
         cookie_context.update(roster=empty["roster"], managers=[], taken=[])
 
+        profile_id = context.get("_profile_id")
+        if profile_id is not None:
+            # Scoring changes go into the linked profile, and stay out of the cookie too
+            from league.models import ScoringProfile
+            from league.scoring_profiles import write_profile
+            profile = ScoringProfile.objects.filter(id=profile_id).first()
+            if profile is not None:
+                write_profile(profile, context["scoring"])
+            cookie_context["scoring"] = empty["scoring"]
+
     response.set_cookie(
         COOKIE_NAME,
         signing.dumps(cookie_context, salt=SALT, compress=True),
-        # No max_age or expires on purpose the browser deletes it when it closes.
+        # No max_age or expires on purpose: the browser deletes it when it closes.
         httponly=True,                # JavaScript on the page can't read it
         samesite="Lax",               # not sent along with requests from other sites
         secure=not settings.DEBUG,    # HTTPS only once deployed

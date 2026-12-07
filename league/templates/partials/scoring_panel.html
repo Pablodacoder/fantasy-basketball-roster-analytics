@@ -1,4 +1,59 @@
 {# The scoring panel (HTMX partial). Each control posts its own action to /scoring. #}
+{% if user.is_authenticated %}
+    <section class="scoring-section">
+        <h2>Saved profiles</h2>
+        {% if profile_message %}<p class="roster-message" role="status">{{ profile_message }}</p>{% endif %}
+        {% if profile_error %}<p class="field-error" role="alert">{{ profile_error }}</p>{% endif %}
+        <p>
+            {% if active_profile %}
+                <strong>{{ roster_name }}</strong> uses <strong>{{ active_profile.name }}</strong>. Changes below are saved to it.
+            {% else %}
+                <strong>{{ roster_name }}</strong> doesn't use a saved profile. Changes below last until you close the browser.
+            {% endif %}
+        </p>
+
+        {% for profile in profiles %}
+            <div class="manager-card{% if profile.id == active_profile_id %} active-roster{% endif %}">
+                <p>
+                    <strong>{{ profile.name }}</strong>
+                    <span class="hint">{{ profile.get_type_display }}</span>
+                    {% if profile.id == active_profile_id %}<span class="edited-note">In use</span>{% endif %}
+                </p>
+                {% if profile.id == active_profile_id %}
+                    <button hx-post="{% url 'scoring' %}" hx-target="#scoring-panel"
+                            hx-vals='{"action": "unlink_profile"}'>Stop using it</button>
+                {% else %}
+                    <button hx-post="{% url 'scoring' %}" hx-target="#scoring-panel"
+                            hx-vals='{"action": "use_profile", "profile": "{{ profile.id }}"}'>Use for {{ roster_name }}</button>
+                {% endif %}
+                <form class="inline-form" hx-post="{% url 'scoring' %}" hx-target="#scoring-panel"
+                      hx-vals='{"action": "rename_profile", "profile": "{{ profile.id }}"}'>
+                    <input type="text" name="name" value="{{ profile.name }}" maxlength="50" aria-label="Name for {{ profile.name }}">
+                    <button type="submit">Rename</button>
+                </form>
+                <button hx-post="{% url 'scoring' %}" hx-target="#scoring-panel"
+                        hx-vals='{"action": "delete_profile", "profile": "{{ profile.id }}"}'
+                        hx-confirm="Delete {{ profile.name }}? Rosters using it keep their current settings.">Delete</button>
+            </div>
+        {% endfor %}
+
+        {% if can_save_profile %}
+            <form class="inline-form" hx-post="{% url 'scoring' %}" hx-target="#scoring-panel"
+                  hx-vals='{"action": "save_profile"}'>
+                <input type="text" name="name" maxlength="50" placeholder="Profile name" aria-label="New profile name">
+                <button type="submit">Save these settings as a profile</button>
+            </form>
+        {% else %}
+            <p class="hint">You have the most profiles allowed ({{ max_profiles }}). Delete one to make room.</p>
+        {% endif %}
+    </section>
+{% else %}
+    <p class="hint">
+        <a href="{% url 'accounts:login' %}">Log in</a> or <a href="{% url 'accounts:signup' %}">sign up</a>
+        to save up to 3 scoring profiles and link one to each roster.
+    </p>
+{% endif %}
+
 <section class="scoring-section">
     <h2>League type</h2>
     <label>

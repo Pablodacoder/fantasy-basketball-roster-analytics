@@ -14,9 +14,10 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from league.context import DEFAULT_SLOTS, default_context
 from league.models import LeagueManager, Roster, RosterSlot, TakenPlayer
+from league.scoring_profiles import load_profile
 from nba.models import Player
 
-MAX_SAVED_ROSTERS = 3          
+MAX_SAVED_ROSTERS = 3
 MAX_ROSTER_NAME = 50           # the Roster.name column holds 50 characters
 SESSION_KEY = "active_roster_id"
 
@@ -88,6 +89,7 @@ def load_into_context(request, context):
     context["roster"], context["managers"], context["taken"] = read_roster(roster)
     context["_roster_id"] = roster.id
     context["_roster_name"] = roster.name
+    load_profile(roster, context)   # the roster's linked scoring profile, if it has one
 
 
 # The Saved rosters page

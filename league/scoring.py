@@ -1,14 +1,16 @@
 """
-Scoring page (requirements S8.1 to S8.4).
+Scoring page.
 
 Everything about scoring lives in this one file: the presets from
 requirements Appendix A.4, the form that checks point values, and the view.
-The user's choice is saved in the guest cookie (league/context.py).
+The user's choice is saved in the guest cookie (league/context.py), or in a
+saved scoring profile for logged in users (league/scoring_profiles.py).
 """
 from django import forms
 from django.shortcuts import render
 
 from league.context import get_context, save_context
+from league.scoring_profiles import PROFILE_ACTIONS, profile_action, profiles_page
 
 # Stats a points league can score, in the order the page shows them
 POINT_STATS = [
@@ -62,7 +64,7 @@ def preset_scoring(name):
 
 
 class PointsForm(forms.Form):
-    """One box per stat. Each must be a number from -10 to +10 (S8.3)."""
+    """One box per stat. Each must be a number from -10 to +10."""
 
     ERROR = "Enter a number from -10 to +10."
 
@@ -88,10 +90,15 @@ def scoring_view(request):
     scoring = context["scoring"]
     points_form = None
     changed = False
+    profile_message = profile_error = None
 
     if request.method == "POST":
         action = request.POST.get("action")
-        if action == "preset" and request.POST.get("preset") in PRESETS:
+        if action in PROFILE_ACTIONS and request.user.is_authenticated:
+            profile_message, profile_error = profile_action(request, context)
+            scoring = context["scoring"]
+            changed = True
+        elif action == "preset" and request.POST.get("preset") in PRESETS:
             scoring = preset_scoring(request.POST["preset"])
             changed = True
         elif action == "type" and request.POST.get("type") in DEFAULT_PRESET_FOR_TYPE:
@@ -126,6 +133,9 @@ def scoring_view(request):
         "category_stats": CATEGORY_STATS,
         "category_count": category_count,
         "category_warning": scoring["type"] == "categories" and category_count != STANDARD_CATEGORY_COUNT,
+        "profile_message": profile_message,
+        "profile_error": profile_error,
+        **profiles_page(request, context),
     }
 
     # HTMX pattern: an HTMX request gets just the panel back, a normal visit gets the whole page
