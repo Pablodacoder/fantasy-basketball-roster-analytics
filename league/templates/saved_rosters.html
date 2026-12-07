@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+
+{% block title %}Saved Rosters{% endblock %}
+
+{% block content %}
+    <h1>Saved Rosters</h1>
+    {% if guest %}
+        <p>
+            <a href="{% url 'accounts:login' %}">Log in</a> or <a href="{% url 'accounts:signup' %}">sign up</a>
+            to save up to 3 rosters and get to them from any device.
+        </p>
+    {% else %}
+        <p>Save up to {{ max_rosters }} rosters. My Roster and League show the one you're editing.</p>
+        <div id="saved-area">
+            {% include "partials/saved_rosters_area.html" %}
+        </div>
+    {% endif %}
+{% endblock %}
