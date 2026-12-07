@@ -4,6 +4,7 @@
     
 {% block content %}
     <h2>Create an account</h2>
+    <p class="hint">Your roster, other managers, and taken players come with you, saved to your new account.</p>
     <form method="post">
         {% csrf_token %}
         {{ form.as_p }}
