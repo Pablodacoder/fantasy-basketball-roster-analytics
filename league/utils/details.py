@@ -75,10 +75,10 @@ def create_plot(box_score_df, columns):
                             config={'displaylogo': False})
     return plot_div
 
-def create_pie(score_df, columns):
+def create_pie(score_df):
     df = score_df.iloc[1:] # all rows except minutes
     column_names = list(score_df.index)[1:] # all row names except minutes
-    fig = px.pie(df, values="Total", names=column_names,
+    fig = px.pie(df, values="Average", names=column_names,
                     title="Stat Breakdown Per Game")
     
     fig.update_traces(
@@ -118,7 +118,7 @@ def get_player_details(p_id: int, season: str | None = None):
     # Gets the player's Totals, Median, Mean, Min, and Max scores for the season
     score_df = calc_stats(box_score_df, list(column_names.values())[1:])
     
-    pie_div = create_pie((score_df), "Total")
+    pie_div = create_pie(score_df)
     
     scores = score_df.T.to_html()
     
