@@ -2,26 +2,140 @@
 trade_analyzer/engine.py
 Pure statistical calculation engine for multi-season baselines,
 Per-36 normalizations, rolling game window analytics, rate of change,
-next-game projections, and top-15 vs. bottom-15 opponent tier splits.
+next-game projections, top-15 vs. bottom-15 opponent tier splits,
+multi-player package aggregation, and home vs. away splits.
 """
 
 STAT_FIELDS = ["pts", "reb", "ast", "stl", "blk", "tov", "fg3m", "fgm", "fga", "ftm", "fta"]
+
+
+def _sanitize_boxes(box_scores):
+    """
+    Safely normalizes a box-score collection into a list, guarding against
+    None or unexpected container types.
+    """
+    try:
+        if not box_scores:
+            return []
+        return list(box_scores)
+    except Exception:
+        return []
+
+
+def _safe_get_stat(box, field, default=0.0):
+    """
+    Safely extracts a numeric stat from a dictionary or model object.
+    """
+    try:
+        if box is None:
+            return float(default)
+        raw = box.get(field, default) if isinstance(box, dict) else getattr(box, field, default)
+        if raw is None:
+            return float(default)
+        return float(raw)
+    except (TypeError, ValueError, AttributeError):
+        return float(default)
+
+
+def _safe_take_last_games(
+    current_boxes,
+    last_season_boxes,
+    window_size,
+    allow_cross_season_fallback=True,
+    strict_window=False,
+):
+    """
+    Safely selects up to `window_size` most recent games actually played by a player.
+    If the player has fewer games than `window_size` (e.g. a rookie or injury-shortened
+    history), uses all games they actually played rather than failing or padding zeros.
+    """
+    try:
+        target_n = int(window_size)
+        if target_n <= 0:
+            target_n = 1
+    except (TypeError, ValueError):
+        target_n = 5
+
+    curr_list = _sanitize_boxes(current_boxes)
+    last_list = _sanitize_boxes(last_season_boxes)
+
+    try:
+        curr_count = len(curr_list)
+        if curr_count >= target_n:
+            selected = curr_list[-target_n:]
+            return {
+                "boxes": selected,
+                "games_requested": target_n,
+                "games_used": len(selected),
+                "status": "current_season_only",
+            }
+
+        if allow_cross_season_fallback:
+            needed = target_n - curr_count
+            backfill = last_list[-needed:] if (needed > 0 and len(last_list) > 0) else []
+            combined = backfill + curr_list
+            selected = combined[-target_n:] if len(combined) > target_n else combined
+
+            if len(selected) < target_n:
+                status = (
+                    f"partial_available_games (Requested {target_n}, "
+                    f"only {len(selected)} played games available across selected seasons)"
+                )
+            elif backfill:
+                status = (
+                    f"cross_season_fallback (Used {len(curr_list)} current + "
+                    f"{len(backfill)} last season games)"
+                )
+            else:
+                status = f"current_season_partial (Used {len(selected)} games)"
+
+            return {
+                "boxes": selected,
+                "games_requested": target_n,
+                "games_used": len(selected),
+                "status": status,
+            }
+
+        if strict_window and curr_count < target_n:
+            return {
+                "error": "insufficient_games",
+                "message": (
+                    f"Not enough games this season ({curr_count}/{target_n}). "
+                    "Please select a smaller sample size or choose the 'Both' option."
+                ),
+            }
+
+        return {
+            "boxes": curr_list,
+            "games_requested": target_n,
+            "games_used": curr_count,
+            "status": f"current_season_available ({curr_count}/{target_n} games played)",
+        }
+
+    except Exception as exc:
+        fallback_boxes = curr_list or last_list
+        return {
+            "boxes": fallback_boxes,
+            "games_requested": target_n,
+            "games_used": len(fallback_boxes),
+            "status": f"recovered_from_error ({exc})",
+        }
 
 
 def calculate_per_game_averages(box_scores):
     """
     Computes standard per-game averages from a list of box score dictionaries or model objects.
     """
-    if not box_scores:
+    boxes = _sanitize_boxes(box_scores)
+    if not boxes:
         return {field: 0.0 for field in STAT_FIELDS}, 0
 
     totals = {field: 0.0 for field in STAT_FIELDS}
-    games_played = len(box_scores)
+    games_played = len(boxes)
 
-    for box in box_scores:
-        get_val = box.get if isinstance(box, dict) else lambda f: getattr(box, f, 0.0)
+    for box in boxes:
         for field in STAT_FIELDS:
-            totals[field] += float(get_val(field) or 0.0)
+            totals[field] += _safe_get_stat(box, field, 0.0)
 
     averages = {field: round(totals[field] / games_played, 2) for field in STAT_FIELDS}
     return averages, games_played
@@ -32,20 +146,20 @@ def calculate_per_36_rates(box_scores):
     Normalizes box score metrics to a Per-36 minute baseline.
     Formula: (Stat Total / Total Minutes Played) * 36
     """
-    if not box_scores:
+    boxes = _sanitize_boxes(box_scores)
+    if not boxes:
         return {field: 0.0 for field in STAT_FIELDS}
 
     totals = {field: 0.0 for field in STAT_FIELDS}
     total_minutes = 0.0
 
-    for box in box_scores:
-        get_val = box.get if isinstance(box, dict) else lambda f: getattr(box, f, 0.0)
-        mins = float(get_val("minutes") or 0.0)
+    for box in boxes:
+        mins = _safe_get_stat(box, "minutes", 0.0)
         if mins <= 0:
             continue
         total_minutes += mins
         for field in STAT_FIELDS:
-            totals[field] += float(get_val(field) or 0.0)
+            totals[field] += _safe_get_stat(box, field, 0.0)
 
     if total_minutes <= 0:
         return {field: 0.0 for field in STAT_FIELDS}
@@ -61,20 +175,29 @@ def get_blended_baseline(last_season_boxes, current_season_boxes, season_mode="b
       - 'current': Strictly current season's stats
       - 'both': Dynamic sample-size weighting (games / games + 15)
     """
-    last_avg, last_gp = calculate_per_game_averages(last_season_boxes)
-    curr_avg, curr_gp = calculate_per_game_averages(current_season_boxes)
+    curr_boxes = _sanitize_boxes(current_season_boxes)
+    last_boxes = _sanitize_boxes(last_season_boxes)
 
-    last_p36 = calculate_per_36_rates(last_season_boxes)
-    curr_p36 = calculate_per_36_rates(current_season_boxes)
+    last_avg, last_gp = calculate_per_game_averages(last_boxes)
+    curr_avg, curr_gp = calculate_per_game_averages(curr_boxes)
+
+    last_p36 = calculate_per_36_rates(last_boxes)
+    curr_p36 = calculate_per_36_rates(curr_boxes)
 
     if season_mode == "last":
+        if last_gp == 0 and curr_gp > 0:
+            return {"per_game": curr_avg, "per_36": curr_p36, "games_played": curr_gp, "mode": "current_fallback"}
         return {"per_game": last_avg, "per_36": last_p36, "games_played": last_gp, "mode": "last"}
     elif season_mode == "current":
+        if curr_gp == 0 and last_gp > 0:
+            return {"per_game": last_avg, "per_36": last_p36, "games_played": last_gp, "mode": "last_fallback"}
         return {"per_game": curr_avg, "per_36": curr_p36, "games_played": curr_gp, "mode": "current"}
 
     # Default 'both' (Dynamic Weighting Blending)
     if curr_gp == 0:
         return {"per_game": last_avg, "per_36": last_p36, "games_played": last_gp, "mode": "last_fallback"}
+    if last_gp == 0:
+        return {"per_game": curr_avg, "per_36": curr_p36, "games_played": curr_gp, "mode": "current_fallback"}
 
     curr_weight = curr_gp / (curr_gp + 15.0)
     last_weight = 1.0 - curr_weight
@@ -100,10 +223,10 @@ def calculate_advanced_metrics(averages):
     Computes True Shooting Percentage (TS%) and Points Responsible For (PRF)
     from a per-game averages dictionary.
     """
-    pts = averages.get("pts", 0.0)
-    ast = averages.get("ast", 0.0)
-    fga = averages.get("fga", 0.0)
-    fta = averages.get("fta", 0.0)
+    pts = _safe_get_stat(averages, "pts", 0.0)
+    ast = _safe_get_stat(averages, "ast", 0.0)
+    fga = _safe_get_stat(averages, "fga", 0.0)
+    fta = _safe_get_stat(averages, "fta", 0.0)
 
     # True Shooting Percentage: PTS / (2 * (FGA + 0.44 * FTA))
     ts_denom = 2.0 * (fga + (0.44 * fta))
@@ -118,29 +241,29 @@ def calculate_advanced_metrics(averages):
     }
 
 
-def get_rolling_window_baseline(current_boxes, last_season_boxes, window_size, allow_cross_season_fallback=True):
+def get_rolling_window_baseline(
+    current_boxes,
+    last_season_boxes,
+    window_size,
+    allow_cross_season_fallback=True,
+    strict_window=False,
+):
     """
     Computes rolling game window averages (e.g. past 5, 10, 15, 20, 25, 40, 65 games).
-    If current season games are less than the requested window and fallback is enabled,
-    it fills the remaining gap using the most recent games from the previous season.
+    Uses the games actually played up to `window_size`, backfilling from last season
+    when enabled and available without dragging down stats with unplayed games.
     """
-    curr_count = len(current_boxes)
+    selection = _safe_take_last_games(
+        current_boxes=current_boxes,
+        last_season_boxes=last_season_boxes,
+        window_size=window_size,
+        allow_cross_season_fallback=allow_cross_season_fallback,
+        strict_window=strict_window,
+    )
+    if "error" in selection:
+        return selection
 
-    if curr_count >= window_size:
-        target_boxes = current_boxes[-window_size:]
-        status = "current_season_only"
-    elif allow_cross_season_fallback:
-        needed = window_size - curr_count
-        last_count = len(last_season_boxes)
-        backfill_boxes = last_season_boxes[-needed:] if needed <= last_count else last_season_boxes
-        target_boxes = list(backfill_boxes) + list(current_boxes)
-        status = f"cross_season_fallback (Used {curr_count} current + {len(backfill_boxes)} past season games)"
-    else:
-        return {
-            "error": "insufficient_games",
-            "message": f"Not enough games this season ({curr_count}/{window_size}). Please select a smaller sample size or enable the cross-season fallback.",
-        }
-
+    target_boxes = selection["boxes"]
     averages, gp = calculate_per_game_averages(target_boxes)
     p36 = calculate_per_36_rates(target_boxes)
     advanced = calculate_advanced_metrics(averages)
@@ -150,7 +273,8 @@ def get_rolling_window_baseline(current_boxes, last_season_boxes, window_size, a
         "per_36": p36,
         "advanced": advanced,
         "games_played": gp,
-        "status": status,
+        "games_requested": selection["games_requested"],
+        "status": selection["status"],
     }
 
 
@@ -165,9 +289,8 @@ def _extract_stat_series(box_scores):
     series["ts_pct"] = []
     series["prf"] = []
 
-    for box in box_scores:
-        get_val = box.get if isinstance(box, dict) else lambda f: getattr(box, f, 0.0)
-        row = {field: float(get_val(field) or 0.0) for field in STAT_FIELDS}
+    for box in _sanitize_boxes(box_scores):
+        row = {field: _safe_get_stat(box, field, 0.0) for field in STAT_FIELDS}
         adv = calculate_advanced_metrics(row)
 
         for field in STAT_FIELDS:
@@ -203,20 +326,25 @@ def _select_boxes_for_filter(
     last_season_boxes,
     filter_mode="last_5",
     allow_cross_season_fallback=True,
+    strict_window=False,
 ):
     """
     Selects chronological box scores for:
-      - 'current': whole current season
-      - 'last': whole last season
+      - 'current': whole current season (falls back to last season if current is empty)
+      - 'last': whole last season (falls back to current season if last is empty)
       - 'both': full combined history (last season -> current season)
-      - 'last_N' / 'past_N' / int N: rolling N games (e.g. 5, 10, 15, 20, 25, 40, 65)
+      - 'last_N' / 'past_N' / int N: rolling N games actually played
     """
-    curr_list = list(current_boxes or [])
-    last_list = list(last_season_boxes or [])
+    curr_list = _sanitize_boxes(current_boxes)
+    last_list = _sanitize_boxes(last_season_boxes)
 
     if filter_mode == "current":
+        if not curr_list and last_list:
+            return {"boxes": last_list, "status": "last_season_fallback"}
         return {"boxes": curr_list, "status": "current_season"}
     if filter_mode == "last":
+        if not last_list and curr_list:
+            return {"boxes": curr_list, "status": "current_season_fallback"}
         return {"boxes": last_list, "status": "last_season"}
     if filter_mode == "both":
         return {"boxes": last_list + curr_list, "status": "both_seasons"}
@@ -227,29 +355,13 @@ def _select_boxes_for_filter(
         digits = "".join(ch for ch in str(filter_mode) if ch.isdigit())
         window_size = int(digits) if digits else 5
 
-    curr_count = len(curr_list)
-    if curr_count >= window_size:
-        return {
-            "boxes": curr_list[-window_size:],
-            "status": f"current_season_last_{window_size}",
-        }
-
-    if allow_cross_season_fallback:
-        needed = window_size - curr_count
-        backfill = last_list[-needed:] if needed <= len(last_list) else last_list
-        combined = backfill + curr_list
-        return {
-            "boxes": combined[-window_size:],
-            "status": f"cross_season_fallback ({curr_count} current + {len(backfill)} last season)",
-        }
-
-    return {
-        "error": "insufficient_games",
-        "message": (
-            f"Not enough games this season ({curr_count}/{window_size}). "
-            "Choose a smaller sample size or enable cross-season fallback / 'both'."
-        ),
-    }
+    return _safe_take_last_games(
+        current_boxes=curr_list,
+        last_season_boxes=last_list,
+        window_size=window_size,
+        allow_cross_season_fallback=allow_cross_season_fallback,
+        strict_window=strict_window,
+    )
 
 
 def calculate_rate_of_change(
@@ -257,6 +369,7 @@ def calculate_rate_of_change(
     last_season_boxes,
     filter_mode="last_5",
     allow_cross_season_fallback=True,
+    strict_window=False,
 ):
     """
     Calculates per-game rate of change (slope) and net change for each stat
@@ -267,6 +380,7 @@ def calculate_rate_of_change(
         last_season_boxes=last_season_boxes,
         filter_mode=filter_mode,
         allow_cross_season_fallback=allow_cross_season_fallback,
+        strict_window=strict_window,
     )
     if "error" in selection:
         return selection
@@ -306,6 +420,11 @@ def project_next_games(
     Projects per-game averages and N-game totals (default: next 5 games)
     for core stats and advanced metrics ('ts_pct', 'prf').
     """
+    try:
+        horizon = max(1, int(num_games))
+    except (TypeError, ValueError):
+        horizon = 5
+
     baseline = get_blended_baseline(
         last_season_boxes=last_season_boxes,
         current_season_boxes=current_season_boxes,
@@ -321,22 +440,22 @@ def project_next_games(
     )
     rates = trend.get("rate_per_game", {}) if "error" not in trend else {}
 
-    half_horizon = num_games / 2.0
+    half_horizon = horizon / 2.0
     blended_per_game = {}
 
     for field in STAT_FIELDS:
-        base_val = float(base_pg.get(field, 0.0))
-        slope = float(rates.get(field, 0.0))
+        base_val = _safe_get_stat(base_pg, field, 0.0)
+        slope = _safe_get_stat(rates, field, 0.0)
         trend_adjustment = slope * half_horizon * trend_weight
         blended_per_game[field] = max(0.0, base_val + trend_adjustment)
 
     per_game_projections = []
-    contexts = list(game_contexts or [])
+    contexts = list(game_contexts or []) if game_contexts else []
 
-    for idx in range(num_games):
-        ctx = contexts[idx] if idx < len(contexts) else {}
-        min_factor = float(ctx.get("minutes_factor", 1.0))
-        opp_factor = float(ctx.get("opp_def_factor", 1.0))
+    for idx in range(horizon):
+        ctx = contexts[idx] if idx < len(contexts) and isinstance(contexts[idx], dict) else {}
+        min_factor = _safe_get_stat(ctx, "minutes_factor", 1.0)
+        opp_factor = _safe_get_stat(ctx, "opp_def_factor", 1.0)
         b2b_factor = 0.93 if ctx.get("is_b2b") else 1.0
 
         context_mult = max(0.75, min(1.25, min_factor * opp_factor * b2b_factor))
@@ -369,10 +488,10 @@ def project_next_games(
         else:
             total_val = sum(vals)
             totals[key] = round(total_val, 1)
-            averages[key] = round(total_val / num_games, 2)
+            averages[key] = round(total_val / horizon, 2)
 
     return {
-        "games": num_games,
+        "games": horizon,
         "season_mode": baseline.get("mode", season_mode),
         "per_game_projected": averages,
         "window_totals": totals,
@@ -423,19 +542,22 @@ def filter_boxes_by_opponent_tier(box_scores, tier="all", top_15_teams=None):
       - 'bottom_15': games played against Bottom-15 teams
       - 'all': all games
     """
-    boxes = list(box_scores or [])
+    boxes = _sanitize_boxes(box_scores)
     if tier == "all":
         return boxes
 
     filtered = []
     for box in boxes:
-        is_top = _is_top_15_opponent(box, top_15_teams=top_15_teams)
-        if is_top is None:
+        try:
+            is_top = _is_top_15_opponent(box, top_15_teams=top_15_teams)
+            if is_top is None:
+                continue
+            if tier == "top_15" and is_top:
+                filtered.append(box)
+            elif tier == "bottom_15" and not is_top:
+                filtered.append(box)
+        except Exception:
             continue
-        if tier == "top_15" and is_top:
-            filtered.append(box)
-        elif tier == "bottom_15" and not is_top:
-            filtered.append(box)
 
     return filtered
 
@@ -445,12 +567,15 @@ def get_opponent_tier_split(current_boxes, last_season_boxes=None, season_mode="
     Computes separate per-game, per-36, and advanced stats against Top-15 teams
     vs. Bottom-15 teams (plus the differential between Top-15 and Bottom-15).
     """
+    curr_boxes = _sanitize_boxes(current_boxes)
+    last_boxes = _sanitize_boxes(last_season_boxes)
+
     if season_mode == "last":
-        source_boxes = list(last_season_boxes or [])
+        source_boxes = last_boxes if last_boxes else curr_boxes
     elif season_mode == "both":
-        source_boxes = list(last_season_boxes or []) + list(current_boxes or [])
+        source_boxes = last_boxes + curr_boxes
     else:
-        source_boxes = list(current_boxes or [])
+        source_boxes = curr_boxes if curr_boxes else last_boxes
 
     top_boxes = filter_boxes_by_opponent_tier(source_boxes, tier="top_15", top_15_teams=top_15_teams)
     bottom_boxes = filter_boxes_by_opponent_tier(source_boxes, tier="bottom_15", top_15_teams=top_15_teams)
@@ -466,7 +591,7 @@ def get_opponent_tier_split(current_boxes, last_season_boxes=None, season_mode="
     top_all = {**top_avg, **top_adv}
     bot_all = {**bot_avg, **bot_adv}
     top_vs_bottom_diff = {
-        stat: round(top_all.get(stat, 0.0) - bot_all.get(stat, 0.0), 2)
+        stat: round(_safe_get_stat(top_all, stat, 0.0) - _safe_get_stat(bot_all, stat, 0.0), 2)
         for stat in top_all.keys()
     }
 
@@ -486,6 +611,8 @@ def get_opponent_tier_split(current_boxes, last_season_boxes=None, season_mode="
         },
         "top_vs_bottom_diff": top_vs_bottom_diff,
     }
+
+
 # --- Multi-Player Package Aggregation ---
 
 SUMMED_PACKAGE_KEYS = list(STAT_FIELDS) + ["prf"]
@@ -495,14 +622,8 @@ def aggregate_player_package(player_baselines, use_per_36=False):
     """
     Aggregates stats across a list of player baseline dicts (e.g. 1-for-1, 2-for-2,
     up to 4+ players per side) to compare full trade packages.
-
-    Each item in `player_baselines` is expected to have:
-      - 'per_game': dict of per-game averages
-      - optional 'per_36': dict of per-36 rates
-      - optional 'advanced': dict from `calculate_advanced_metrics`
-      - optional 'games_played': int
     """
-    players = list(player_baselines or [])
+    players = _sanitize_boxes(player_baselines)
     if not players:
         empty_stats = {k: 0.0 for k in SUMMED_PACKAGE_KEYS}
         return {
@@ -521,14 +642,15 @@ def aggregate_player_package(player_baselines, use_per_36=False):
     total_gp = 0
 
     for p in players:
+        if not isinstance(p, dict):
+            continue
         base_stats = p.get("per_36", {}) if use_per_36 else p.get("per_game", {})
         adv_stats = p.get("advanced") or calculate_advanced_metrics(p.get("per_game", {}))
-        total_gp += int(p.get("games_played", 0) or 0)
+        total_gp += int(_safe_get_stat(p, "games_played", 0))
 
         for field in STAT_FIELDS:
-            totals[field] += float(base_stats.get(field, 0.0) or 0.0)
+            totals[field] += _safe_get_stat(base_stats, field, 0.0)
 
-        # PRF comes from per-game scoring + assists unless already provided
         prf_val = adv_stats.get("prf")
         if prf_val is None:
             prf_val = calculate_advanced_metrics(base_stats)["prf"]
@@ -573,7 +695,7 @@ def evaluate_trade_package_differential(package_a_baselines, package_b_baselines
     combined_b = {**pkg_b["package_stats"], **pkg_b["advanced"]}
 
     differentials = {
-        stat: round(float(combined_a.get(stat, 0.0)) - float(combined_b.get(stat, 0.0)), 2)
+        stat: round(_safe_get_stat(combined_a, stat, 0.0) - _safe_get_stat(combined_b, stat, 0.0), 2)
         for stat in combined_a.keys()
     }
 
@@ -621,19 +743,22 @@ def filter_boxes_by_home_away(box_scores, location="all"):
       - 'away': away/road games only
       - 'all': all games
     """
-    boxes = list(box_scores or [])
+    boxes = _sanitize_boxes(box_scores)
     if location == "all":
         return boxes
 
     filtered = []
     for box in boxes:
-        home_flag = _is_home_game(box)
-        if home_flag is None:
+        try:
+            home_flag = _is_home_game(box)
+            if home_flag is None:
+                continue
+            if location == "home" and home_flag:
+                filtered.append(box)
+            elif location == "away" and not home_flag:
+                filtered.append(box)
+        except Exception:
             continue
-        if location == "home" and home_flag:
-            filtered.append(box)
-        elif location == "away" and not home_flag:
-            filtered.append(box)
 
     return filtered
 
@@ -643,12 +768,15 @@ def get_home_away_split(current_boxes, last_season_boxes=None, season_mode="curr
     Computes separate per-game, per-36, and advanced stats for Home games
     vs. Away games (plus the differential between Home and Away).
     """
+    curr_boxes = _sanitize_boxes(current_boxes)
+    last_boxes = _sanitize_boxes(last_season_boxes)
+
     if season_mode == "last":
-        source_boxes = list(last_season_boxes or [])
+        source_boxes = last_boxes if last_boxes else curr_boxes
     elif season_mode == "both":
-        source_boxes = list(last_season_boxes or []) + list(current_boxes or [])
+        source_boxes = last_boxes + curr_boxes
     else:
-        source_boxes = list(current_boxes or [])
+        source_boxes = curr_boxes if curr_boxes else last_boxes
 
     home_boxes = filter_boxes_by_home_away(source_boxes, location="home")
     away_boxes = filter_boxes_by_home_away(source_boxes, location="away")
@@ -664,7 +792,7 @@ def get_home_away_split(current_boxes, last_season_boxes=None, season_mode="curr
     home_all = {**home_avg, **home_adv}
     away_all = {**away_avg, **away_adv}
     home_vs_away_diff = {
-        stat: round(home_all.get(stat, 0.0) - away_all.get(stat, 0.0), 2)
+        stat: round(_safe_get_stat(home_all, stat, 0.0) - _safe_get_stat(away_all, stat, 0.0), 2)
         for stat in home_all.keys()
     }
 
