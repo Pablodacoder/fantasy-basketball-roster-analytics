@@ -23,7 +23,7 @@
             <p class="roster-full" role="status">Your roster is full. Remove a player to add someone new.</p>
         {% endif %}
         <table>
-            <tr><th>Player</th><th>Team</th><th>POS</th><th>Status</th><th></th></tr>
+            <tr><th>Player</th><th>Team</th><th>Positions</th><th>Status</th><th></th></tr>
             {% for row in rows %}
                 <tr id="player-{{ row.player.id }}" class="{% if not row.can_add %}unavailable{% endif %}">
                     <td>{{ row.player.full_name }}</td>
