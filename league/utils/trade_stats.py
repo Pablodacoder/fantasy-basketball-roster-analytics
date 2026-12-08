@@ -36,14 +36,14 @@ class NotEnoughGames(Exception):
 
 
 def season_boxes(player, season):
-    # Oldest first: Joshua's engine takes the newest games from the end.
+    # Oldest first: the star function takes the newest games from the end.
     return list(BoxScore.objects
                 .filter(player=player, game__season=season)
                 .order_by("game__game_date"))
 
 
 def player_per_game(player, season_mode, last_n):
-    """One player's per-game averages, using Joshua's season and game filters."""
+    """One player's per-game averages, using the star function's season and game filters."""
     last = season_boxes(player, LAST_SEASON)
     current = season_boxes(player, CURRENT_SEASON)
 
@@ -64,7 +64,7 @@ def player_per_game(player, season_mode, last_n):
 
 
 def side_baseline(players, season_mode, last_n, categories):
-    """Adds up one side of the trade, in the format Joshua's star function expects."""
+    """Adds up one side of the trade, in the format the star function expects."""
     total = dict.fromkeys(STAT_FIELDS, 0.0)
     for p in players:
         per_game = player_per_game(p, season_mode, last_n)
@@ -73,7 +73,7 @@ def side_baseline(players, season_mode, last_n, categories):
 
     advanced = calculate_advanced_metrics(total)
 
-    # FG% and FT% use total makes/attempts, times 100 to match Joshua's thresholds.
+    # FG% and FT% use total makes/attempts, times 100
     all_stats = {
         "pts": total["pts"],
         "reb": total["reb"],
@@ -94,24 +94,23 @@ def side_baseline(players, season_mode, last_n, categories):
 
 def build_results(result, categories):
     """
-    Joshua's stars show how big each difference is.
-    This adds which side wins, for the Helps/Hurts labels and overall verdict.
+    1 or 2 stars means you lose it, 3 means about even, 4 or 5 means you win it.
+    This turns them into Helps, Hurts, or Even, and counts them for the overall verdict.
     """
     rows, helps, hurts = [], 0, 0
 
     for c in categories:
         diff = result["differentials"][c]
         stars = result["star_ratings"][c]
-        gain = -diff if c == "tov" else diff  # fewer turnovers is better
 
-        if stars == 1:
-            direction = "Even"  # difference too small to matter
-        elif gain > 0:
+        if stars >= 4:
             direction = "Helps"
             helps += 1
-        else:
+        elif stars <= 2:
             direction = "Hurts"
             hurts += 1
+        else:
+            direction = "Even"   # 3 stars: about the same either way
 
         rows.append({"label": CATEGORY_LABELS[c], "diff": diff,
                      "stars": stars, "direction": direction})
