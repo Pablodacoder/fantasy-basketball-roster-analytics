@@ -18,7 +18,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from league import views
-from league.scoring import scoring_view
+# from league.scoring import scoring_view   # Scoring page turned off for now
 from league.my_roster import my_roster
 from league.league_page import league_page
 from league.saved_rosters import saved_rosters_page
@@ -34,7 +34,7 @@ urlpatterns = [
     path('search', views.search, name='search'),
     path('refresh_search', views.refresh_search, name='refresh_search'),
     path('search/<int:p_id>', views.player_details, name='player_details'),
-    path('scoring', scoring_view, name='scoring'),
+    # path('scoring', scoring_view, name='scoring'),   # Scoring page turned off for now
     path('my-roster', my_roster, name='my_roster'),
     path('league', league_page, name='league'),
     path('rosters', saved_rosters_page, name='saved_rosters'),

@@ -1,7 +1,10 @@
 """Tests for the Scoring page."""
+from unittest import skip
+
 from django.test import TestCase
 
 
+@skip("The Scoring page is turned off for now")
 class ScoringPageTests(TestCase):
 
     def post(self, data):

@@ -17,8 +17,6 @@ Put this line in head
       href="{% url 'my_roster' %}">My Roster</a>
     <a class="nav-link {% if page == 'league' %}active{% endif %}"
       href="{% url 'league' %}">League</a>
-    <a class="nav-link {% if page == 'scoring' %}active{% endif %}"
-      href="{% url 'scoring' %}">Scoring</a>
 
     {# Account links: Log in and Sign up when logged out, name and Log out when logged in #}
     <span class="nav-account">

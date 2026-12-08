@@ -1,4 +1,6 @@
 """Tests for saved scoring profiles, and keeping each user's profiles private."""
+from unittest import skip
+
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
 
@@ -7,6 +9,7 @@ from league.models import Roster, ScoringProfile
 User = get_user_model()
 
 
+@skip("The Scoring page is turned off for now")
 class ScoringProfileTests(TestCase):
 
     def setUp(self):
