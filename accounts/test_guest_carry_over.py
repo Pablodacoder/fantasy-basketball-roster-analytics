@@ -1,4 +1,6 @@
 """A guest's roster carries over to their new account when they sign up."""
+from unittest import skip
+
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.test import TestCase, override_settings
@@ -68,6 +70,7 @@ class GuestCarryOverTests(TestCase):
         self.assertEqual(cookie["managers"], [])
         self.assertEqual(cookie["taken"], [])
 
+    @skip("The Scoring page is turned off for now")
     def test_scoring_settings_are_kept(self):
         self.post("/scoring", {"action": "preset", "preset": "expanded_points"})
         self.sign_up()
