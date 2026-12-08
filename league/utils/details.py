@@ -35,8 +35,7 @@ def calc_stats(box_score_df: pd.DataFrame, columns):
             "Min": box_score_df[columns].min(axis=0),
             "Max": box_score_df[columns].max(axis=0),
             "Median": box_score_df[columns].median(axis=0),
-            "Mean": box_score_df[columns].mean(axis=0).round(2),
-            "Standard Deviation": box_score_df[columns].std(axis=0).round(2),            
+            "Average": box_score_df[columns].mean(axis=0).round(1),
         }
     )
     return score_df
@@ -67,12 +66,30 @@ def create_plot(box_score_df, columns):
         yaxis_title="Score",
         legend_title_text="Stats",
         hovermode='x unified',
+        #plot_bgcolor="rgba(0, 0, 0, 0)",
+        paper_bgcolor="rgba(0, 0, 0, 0)",
     )
     
     plot_div = fig.to_html(full_html=False, 
                             include_plotlyjs='cdn', 
                             config={'displaylogo': False})
     return plot_div
+
+def create_pie(score_df, columns):
+    df = score_df.iloc[1:] # all rows except minutes
+    column_names = list(score_df.index)[1:] # all row names except minutes
+    fig = px.pie(df, values="Total", names=column_names,
+                    title="Stat Breakdown Per Game")
+    
+    fig.update_traces(
+        hovertemplate="%{label}: %{value} (%{percent})",
+    )
+    
+    pie_div = fig.to_html(  full_html=False,
+                            include_plotlyjs=False,
+                            config={'displaylogo': False})
+    
+    return pie_div
 
 def get_player_details(p_id: int, season: str | None = None):
     p = get_object_or_404(Player, id=p_id)
@@ -96,15 +113,19 @@ def get_player_details(p_id: int, season: str | None = None):
 
     # Creates plotly chart of the player's scores
     plot_div = create_plot(box_score_df, list(column_names.values())[1:])
+    
 
     # Gets the player's Totals, Median, Mean, Min, and Max scores for the season
     score_df = calc_stats(box_score_df, list(column_names.values())[1:])
     
-    scores = score_df.to_dict(orient='index') # Set orient to 'dict' for 
+    pie_div = create_pie((score_df), "Total")
+    
+    scores = score_df.T.to_html()
     
     context = { "player": p, 
                 "scores": scores, 
-                "plot_div": plot_div
+                "plot_div": plot_div,
+                "pie_div": pie_div
                 }
     
     return context

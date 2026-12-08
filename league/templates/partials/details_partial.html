@@ -6,13 +6,11 @@
     <p>No games played this season yet.</p>
 {% endif %}
 
-<h2>Score Summary</h2>
-<ul>
-    {% for category, score in scores.items %}
-        <h3>{{category}}</h3>
+<h2>Stats Summary</h2>
+<div class="details summary">
+    {{ scores|safe }}
+</div>
 
-        {% for stat, value in score.items %}
-            <li>{{stat}}: {{value}}</li>
-        {% endfor %}
-    {% endfor %}
-</ul>
+<div>
+    {{pie_div|safe}}
+</div>

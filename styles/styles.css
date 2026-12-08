@@ -335,6 +335,18 @@ td select {
   border-radius: var(--radius);
   overflow: hidden;
 }
+.details.summary {
+  border-bottom: 1px solid black;
+}
+.details.summary table {
+  border: none;
+}
+.details.summary th{
+  width: 14%;
+}
+.details.summary td{
+  text-align: right;
+}
 
 /* Which saved roster you're editing (My Roster and League) */
 .roster-bar {
