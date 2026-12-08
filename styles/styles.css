@@ -512,6 +512,10 @@ label.category {
 .trade-options h3 {
   margin-top: 0.9rem;
 }
+.trade.categories {
+  display: inline-block;
+  width: auto;
+}
 .chip-list {
   line-height: 2;
 }

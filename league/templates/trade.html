@@ -40,7 +40,7 @@
   {# Filters: which categories, which seasons, how many recent games #}
   <h3>Categories</h3>
     {% for key, label in categories.items %}
-    <label><input type="checkbox" name="categories" value="{{ key }}" {% if key in selected_cats %}checked{% endif %}> {{ label }}</label>
+    <label class="trade categories"><input type="checkbox" name="categories" value="{{ key }}" {% if key in selected_cats %}checked{% endif %}>{{ label }}</label>
   {% endfor %}
 
   <h3>Stats from</h3>
