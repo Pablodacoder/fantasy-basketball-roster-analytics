@@ -486,3 +486,201 @@ def get_opponent_tier_split(current_boxes, last_season_boxes=None, season_mode="
         },
         "top_vs_bottom_diff": top_vs_bottom_diff,
     }
+# --- Multi-Player Package Aggregation ---
+
+SUMMED_PACKAGE_KEYS = list(STAT_FIELDS) + ["prf"]
+
+
+def aggregate_player_package(player_baselines, use_per_36=False):
+    """
+    Aggregates stats across a list of player baseline dicts (e.g. 1-for-1, 2-for-2,
+    up to 4+ players per side) to compare full trade packages.
+
+    Each item in `player_baselines` is expected to have:
+      - 'per_game': dict of per-game averages
+      - optional 'per_36': dict of per-36 rates
+      - optional 'advanced': dict from `calculate_advanced_metrics`
+      - optional 'games_played': int
+    """
+    players = list(player_baselines or [])
+    if not players:
+        empty_stats = {k: 0.0 for k in SUMMED_PACKAGE_KEYS}
+        return {
+            "player_count": 0,
+            "total_games_played": 0,
+            "package_stats": empty_stats,
+            "advanced": {
+                "fg_pct": 0.0,
+                "ft_pct": 0.0,
+                "ts_pct": 0.0,
+                "prf": 0.0,
+            },
+        }
+
+    totals = {k: 0.0 for k in SUMMED_PACKAGE_KEYS}
+    total_gp = 0
+
+    for p in players:
+        base_stats = p.get("per_36", {}) if use_per_36 else p.get("per_game", {})
+        adv_stats = p.get("advanced") or calculate_advanced_metrics(p.get("per_game", {}))
+        total_gp += int(p.get("games_played", 0) or 0)
+
+        for field in STAT_FIELDS:
+            totals[field] += float(base_stats.get(field, 0.0) or 0.0)
+
+        # PRF comes from per-game scoring + assists unless already provided
+        prf_val = adv_stats.get("prf")
+        if prf_val is None:
+            prf_val = calculate_advanced_metrics(base_stats)["prf"]
+        totals["prf"] += float(prf_val or 0.0)
+
+    package_stats = {k: round(v, 2) for k, v in totals.items()}
+    fgm = package_stats.get("fgm", 0.0)
+    fga = package_stats.get("fga", 0.0)
+    ftm = package_stats.get("ftm", 0.0)
+    fta = package_stats.get("fta", 0.0)
+    pts = package_stats.get("pts", 0.0)
+
+    fg_pct = round((fgm / fga) * 100.0, 1) if fga > 0 else 0.0
+    ft_pct = round((ftm / fta) * 100.0, 1) if fta > 0 else 0.0
+    ts_denom = 2.0 * (fga + (0.44 * fta))
+    ts_pct = round((pts / ts_denom) * 100.0, 1) if ts_denom > 0 else 0.0
+
+    advanced = {
+        "fg_pct": fg_pct,
+        "ft_pct": ft_pct,
+        "ts_pct": ts_pct,
+        "prf": round(package_stats["prf"], 1),
+    }
+
+    return {
+        "player_count": len(players),
+        "total_games_played": total_gp,
+        "package_stats": package_stats,
+        "advanced": advanced,
+    }
+
+
+def evaluate_trade_package_differential(package_a_baselines, package_b_baselines, use_per_36=False):
+    """
+    Aggregates Side A and Side B player packages and returns raw differentials
+    (Side A minus Side B) across summed stats and shooting/efficiency metrics.
+    """
+    pkg_a = aggregate_player_package(package_a_baselines, use_per_36=use_per_36)
+    pkg_b = aggregate_player_package(package_b_baselines, use_per_36=use_per_36)
+
+    combined_a = {**pkg_a["package_stats"], **pkg_a["advanced"]}
+    combined_b = {**pkg_b["package_stats"], **pkg_b["advanced"]}
+
+    differentials = {
+        stat: round(float(combined_a.get(stat, 0.0)) - float(combined_b.get(stat, 0.0)), 2)
+        for stat in combined_a.keys()
+    }
+
+    return {
+        "package_a": pkg_a,
+        "package_b": pkg_b,
+        "differentials": differentials,
+    }
+
+
+# --- Home vs. Away Splits ---
+
+def _is_home_game(box):
+    """
+    Determines whether a box score was a home game (True) or away/road game (False).
+    Returns None if home/away status cannot be determined from the box score.
+    """
+    get_val = box.get if isinstance(box, dict) else lambda f: getattr(box, f, None)
+
+    is_home = get_val("is_home")
+    if is_home is not None:
+        return bool(is_home)
+
+    for key in ("home_away", "location", "site", "venue_type"):
+        val = get_val(key)
+        if isinstance(val, str):
+            norm = val.strip().lower()
+            if norm in {"home", "h", "vs"}:
+                return True
+            if norm in {"away", "road", "a", "@"}:
+                return False
+
+    team = get_val("team") or get_val("player_team") or get_val("team_abbr")
+    home_team = get_val("home_team") or get_val("home_team_abbr")
+    if team is not None and home_team is not None:
+        return team == home_team
+
+    return None
+
+
+def filter_boxes_by_home_away(box_scores, location="all"):
+    """
+    Filters box scores by game location:
+      - 'home': home games only
+      - 'away': away/road games only
+      - 'all': all games
+    """
+    boxes = list(box_scores or [])
+    if location == "all":
+        return boxes
+
+    filtered = []
+    for box in boxes:
+        home_flag = _is_home_game(box)
+        if home_flag is None:
+            continue
+        if location == "home" and home_flag:
+            filtered.append(box)
+        elif location == "away" and not home_flag:
+            filtered.append(box)
+
+    return filtered
+
+
+def get_home_away_split(current_boxes, last_season_boxes=None, season_mode="current"):
+    """
+    Computes separate per-game, per-36, and advanced stats for Home games
+    vs. Away games (plus the differential between Home and Away).
+    """
+    if season_mode == "last":
+        source_boxes = list(last_season_boxes or [])
+    elif season_mode == "both":
+        source_boxes = list(last_season_boxes or []) + list(current_boxes or [])
+    else:
+        source_boxes = list(current_boxes or [])
+
+    home_boxes = filter_boxes_by_home_away(source_boxes, location="home")
+    away_boxes = filter_boxes_by_home_away(source_boxes, location="away")
+
+    home_avg, home_gp = calculate_per_game_averages(home_boxes)
+    home_p36 = calculate_per_36_rates(home_boxes)
+    home_adv = calculate_advanced_metrics(home_avg)
+
+    away_avg, away_gp = calculate_per_game_averages(away_boxes)
+    away_p36 = calculate_per_36_rates(away_boxes)
+    away_adv = calculate_advanced_metrics(away_avg)
+
+    home_all = {**home_avg, **home_adv}
+    away_all = {**away_avg, **away_adv}
+    home_vs_away_diff = {
+        stat: round(home_all.get(stat, 0.0) - away_all.get(stat, 0.0), 2)
+        for stat in home_all.keys()
+    }
+
+    return {
+        "season_mode": season_mode,
+        "home": {
+            "per_game": home_avg,
+            "per_36": home_p36,
+            "advanced": home_adv,
+            "games_played": home_gp,
+        },
+        "away": {
+            "per_game": away_avg,
+            "per_36": away_p36,
+            "advanced": away_adv,
+            "games_played": away_gp,
+        },
+        "home_vs_away_diff": home_vs_away_diff,
+    }
