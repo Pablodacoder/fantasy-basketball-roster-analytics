@@ -31,10 +31,6 @@ def convert_box_scores_to_df(box_scores, columns):
 def calc_stats(box_score_df: pd.DataFrame, columns):
     score_df = pd.DataFrame(
         { 
-            "Total": box_score_df[columns].sum(axis=0),
-            "Min": box_score_df[columns].min(axis=0),
-            "Max": box_score_df[columns].max(axis=0),
-            "Median": box_score_df[columns].median(axis=0),
             "Average": box_score_df[columns].mean(axis=0).round(1),
         }
     )
