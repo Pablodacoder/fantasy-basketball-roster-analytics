@@ -2,8 +2,7 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 
-from league.context import get_context, save_context
-from league.saved_rosters import SESSION_KEY, create_roster
+from league.context import SESSION_KEY, create_roster, get_context, save_context
 
 from .forms import DeleteAccountForm, SignUpForm
 
