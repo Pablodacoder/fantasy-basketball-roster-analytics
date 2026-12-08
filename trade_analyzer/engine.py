@@ -6,6 +6,7 @@ Per-36 normalizations, and rolling game window analytics.
 
 STAT_FIELDS = ["pts", "reb", "ast", "stl", "blk", "tov", "fg3m", "fgm", "fga", "ftm", "fta"]
 
+
 def calculate_per_game_averages(box_scores):
     """
     Computes standard per-game averages from a list of box score dictionaries or model objects.
@@ -17,7 +18,6 @@ def calculate_per_game_averages(box_scores):
     games_played = len(box_scores)
 
     for box in box_scores:
-        # Handle dict or object access safely
         get_val = box.get if isinstance(box, dict) else lambda f: getattr(box, f, 0.0)
         for field in STAT_FIELDS:
             totals[field] += float(get_val(field) or 0.0)
@@ -90,8 +90,10 @@ def get_blended_baseline(last_season_boxes, current_season_boxes, season_mode="b
         "per_36": blended_p36,
         "games_played": curr_gp + last_gp,
         "mode": "both",
-        "weights": {"current": round(curr_weight, 2), "last": round(last_weight, 2)}
+        "weights": {"current": round(curr_weight, 2), "last": round(last_weight, 2)},
     }
+
+
 def calculate_advanced_metrics(averages):
     """
     Computes True Shooting Percentage (TS%) and Points Responsible For (PRF)
@@ -101,17 +103,17 @@ def calculate_advanced_metrics(averages):
     ast = averages.get("ast", 0.0)
     fga = averages.get("fga", 0.0)
     fta = averages.get("fta", 0.0)
-    
+
     # True Shooting Percentage: PTS / (2 * (FGA + 0.44 * FTA))
     ts_denom = 2.0 * (fga + (0.44 * fta))
     ts_pct = round((pts / ts_denom) * 100.0, 1) if ts_denom > 0 else 0.0
-    
+
     # Points Responsible For: PTS + (2.2 * AST)
     prf = round(pts + (2.2 * ast), 1)
-    
+
     return {
         "ts_pct": ts_pct,
-        "prf": prf
+        "prf": prf,
     }
 
 
@@ -122,7 +124,7 @@ def get_rolling_window_baseline(current_boxes, last_season_boxes, window_size, a
     it fills the remaining gap using the most recent games from the previous season.
     """
     curr_count = len(current_boxes)
-    
+
     if curr_count >= window_size:
         target_boxes = current_boxes[-window_size:]
         status = "current_season_only"
@@ -130,22 +132,159 @@ def get_rolling_window_baseline(current_boxes, last_season_boxes, window_size, a
         needed = window_size - curr_count
         last_count = len(last_season_boxes)
         backfill_boxes = last_season_boxes[-needed:] if needed <= last_count else last_season_boxes
-        target_boxes = list(current_boxes) + list(backfill_boxes)
+        target_boxes = list(backfill_boxes) + list(current_boxes)
         status = f"cross_season_fallback (Used {curr_count} current + {len(backfill_boxes)} past season games)"
     else:
         return {
             "error": "insufficient_games",
-            "message": f"Not enough games this season ({curr_count}/{window_size}). Please select a smaller sample size or enable the cross-season fallback."
+            "message": f"Not enough games this season ({curr_count}/{window_size}). Please select a smaller sample size or enable the cross-season fallback.",
         }
-        
+
     averages, gp = calculate_per_game_averages(target_boxes)
     p36 = calculate_per_36_rates(target_boxes)
     advanced = calculate_advanced_metrics(averages)
-    
+
     return {
         "per_game": averages,
         "per_36": p36,
         "advanced": advanced,
         "games_played": gp,
-        "status": status
+        "status": status,
+    }
+
+
+# --- Rate of Change (Momentum / Trend) Analytics ---
+
+def _extract_stat_series(box_scores):
+    """
+    Extracts chronological series for core stats plus derived advanced metrics
+    ('ts_pct' and 'prf') from ordered box scores.
+    """
+    series = {field: [] for field in STAT_FIELDS}
+    series["ts_pct"] = []
+    series["prf"] = []
+
+    for box in box_scores:
+        get_val = box.get if isinstance(box, dict) else lambda f: getattr(box, f, 0.0)
+        row = {field: float(get_val(field) or 0.0) for field in STAT_FIELDS}
+        adv = calculate_advanced_metrics(row)
+
+        for field in STAT_FIELDS:
+            series[field].append(row[field])
+        series["ts_pct"].append(adv["ts_pct"])
+        series["prf"].append(adv["prf"])
+
+    return series
+
+
+def _linear_slope_per_game(values):
+    """
+    Computes least-squares slope (average change per game step) over a series.
+    Returns (slope_per_game, net_change).
+    """
+    n = len(values)
+    if n < 2:
+        return 0.0, 0.0
+
+    net_change = round(float(values[-1] - values[0]), 2)
+    mean_x = (n - 1) / 2.0
+    mean_y = sum(values) / n
+
+    numerator = sum((i - mean_x) * (y - mean_y) for i, y in enumerate(values))
+    denominator = sum((i - mean_x) ** 2 for i in range(n))
+
+    slope = (numerator / denominator) if denominator > 0 else 0.0
+    return round(slope, 3), net_change
+
+
+def _select_boxes_for_filter(
+    current_boxes,
+    last_season_boxes,
+    filter_mode="last_5",
+    allow_cross_season_fallback=True,
+):
+    """
+    Selects chronological box scores for:
+      - 'current': whole current season
+      - 'last': whole last season
+      - 'both': full combined history (last season -> current season)
+      - 'last_N' / 'past_N' / int N: rolling N games (e.g. 5, 10, 15, 20, 25, 40, 65)
+    """
+    curr_list = list(current_boxes or [])
+    last_list = list(last_season_boxes or [])
+
+    if filter_mode == "current":
+        return {"boxes": curr_list, "status": "current_season"}
+    if filter_mode == "last":
+        return {"boxes": last_list, "status": "last_season"}
+    if filter_mode == "both":
+        return {"boxes": last_list + curr_list, "status": "both_seasons"}
+
+    if isinstance(filter_mode, int):
+        window_size = filter_mode
+    else:
+        digits = "".join(ch for ch in str(filter_mode) if ch.isdigit())
+        window_size = int(digits) if digits else 5
+
+    curr_count = len(curr_list)
+    if curr_count >= window_size:
+        return {
+            "boxes": curr_list[-window_size:],
+            "status": f"current_season_last_{window_size}",
+        }
+
+    if allow_cross_season_fallback:
+        needed = window_size - curr_count
+        backfill = last_list[-needed:] if needed <= len(last_list) else last_list
+        combined = backfill + curr_list
+        return {
+            "boxes": combined[-window_size:],
+            "status": f"cross_season_fallback ({curr_count} current + {len(backfill)} last season)",
+        }
+
+    return {
+        "error": "insufficient_games",
+        "message": (
+            f"Not enough games this season ({curr_count}/{window_size}). "
+            "Choose a smaller sample size or enable cross-season fallback / 'both'."
+        ),
+    }
+
+
+def calculate_rate_of_change(
+    current_boxes,
+    last_season_boxes,
+    filter_mode="last_5",
+    allow_cross_season_fallback=True,
+):
+    """
+    Calculates per-game rate of change (slope) and net change for each stat
+    under the selected season or rolling game window filter.
+    """
+    selection = _select_boxes_for_filter(
+        current_boxes=current_boxes,
+        last_season_boxes=last_season_boxes,
+        filter_mode=filter_mode,
+        allow_cross_season_fallback=allow_cross_season_fallback,
+    )
+    if "error" in selection:
+        return selection
+
+    boxes = selection["boxes"]
+    series_map = _extract_stat_series(boxes)
+
+    rates_per_game = {}
+    net_changes = {}
+
+    for stat, values in series_map.items():
+        slope, net_delta = _linear_slope_per_game(values)
+        rates_per_game[stat] = slope
+        net_changes[stat] = net_delta
+
+    return {
+        "filter_mode": filter_mode,
+        "status": selection["status"],
+        "games_analyzed": len(boxes),
+        "rate_per_game": rates_per_game,
+        "net_change": net_changes,
     }
