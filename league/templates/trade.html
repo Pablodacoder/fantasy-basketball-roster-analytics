@@ -8,34 +8,64 @@
 
 {% if error %}<p class="trade-error">{{ error }}</p>{% endif %}
 
+{# Picking from a dropdown below reloads the page so the suggestions only show those players #}
+<form id="pick-lists" method="get"></form>
+
 <form method="post">
   {% csrf_token %}
+  {# Keep the dropdown choices after the trade is evaluated #}
+  <input type="hidden" name="give_from" value="{{ give_from }}">
+  <input type="hidden" name="trade_with" value="{{ trade_with }}">
 
-  {# Two sides, with one dropdown per player slot #}
+  {# Two sides, with one box per player. Typing in a box shows matching players from the lists below. #}
   <div class="trade-sides">
     <div class="trade-side trade-give">
       <h2>You give</h2>
+      {% if has_roster %}
+        <p>
+          <label>Pick from
+            <select name="give_from" form="pick-lists" onchange="this.form.submit()">
+              <option value="">All players</option>
+              <option value="roster" {% if give_from == "roster" %}selected{% endif %}>My Roster</option>
+            </select>
+          </label>
+        </p>
+      {% endif %}
       {% for selected in give_slots %}
-        <p><select name="give">
-          <option value="">Pick a player</option>
-          {% for p in players %}
-            <option value="{{ p.id }}" {% if p.id|stringformat:"s" == selected %}selected{% endif %}>{{ p.full_name }}</option>
-          {% endfor %}
-        </select></p>
+        <p><input type="text" name="give" list="give-names" value="{{ selected }}" placeholder="Type a player's name"></p>
       {% endfor %}
     </div>
     <div class="trade-side trade-get">
       <h2>You get</h2>
+      {% if managers %}
+        <p>
+          <label>Trade with
+            <select name="trade_with" form="pick-lists" onchange="this.form.submit()">
+              <option value="">Anyone</option>
+              {% for m in managers %}
+                <option value="{{ m.value }}" {% if m.value == trade_with %}selected{% endif %}>{{ m.name }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </p>
+      {% endif %}
       {% for selected in get_slots %}
-        <p><select name="get">
-          <option value="">Pick a player</option>
-          {% for p in players %}
-            <option value="{{ p.id }}" {% if p.id|stringformat:"s" == selected %}selected{% endif %}>{{ p.full_name }}</option>
-          {% endfor %}
-        </select></p>
+        <p><input type="text" name="get" list="get-names" value="{{ selected }}" placeholder="Type a player's name"></p>
       {% endfor %}
     </div>
   </div>
+
+  {# The names each side searches through. The team shows next to each name. #}
+  <datalist id="give-names">
+    {% for p in give_players %}
+      <option value="{{ p.full_name }}">{{ p.team.abbreviation }}</option>
+    {% endfor %}
+  </datalist>
+  <datalist id="get-names">
+    {% for p in get_players %}
+      <option value="{{ p.full_name }}">{{ p.team.abbreviation }}</option>
+    {% endfor %}
+  </datalist>
 
   {# Filters: which categories, which seasons, how many recent games #}
   <div class="trade-options">
