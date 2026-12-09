@@ -109,8 +109,7 @@ button {
 button:hover {
   background-color: #1f3866;
 }
-td button, li button, .manager-card button, .position-warning button + button,
-button[type="reset"], .roster-bar button {
+td button, li button, .manager-card button, .position-warning button + button {
   height: 2rem;
   padding: 0 0.7rem;
   background-color: #fff;
@@ -118,7 +117,7 @@ button[type="reset"], .roster-bar button {
   border-color: #c3cbd8;
   font-size: 0.85rem;
 }
-td button:hover, li button:hover, .manager-card button:hover, button[type="reset"]:hover {
+td button:hover, li button:hover, .manager-card button:hover {
   background-color: #eef2f8;
   border-color: var(--ink);
 }
@@ -315,15 +314,6 @@ td select {
   color: var(--muted);
 }
 
-/* Old roster page from Milestone 1 */
-.roster-layout > div:not(.player-container):not(.roster-container) {
-  flex: 1 1 320px;
-  padding: 0.5rem;
-  background-color: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-
 /* Search page */
 .search-results {
   max-width: 760px;
@@ -489,7 +479,7 @@ label.category {
 .trade-side h2 {
   margin-top: 0.9rem;
 }
-.trade-side select {
+.trade-side select, .trade-side input {
   width: 100%;
 }
 .trade-side p {

@@ -4,6 +4,7 @@ from django.http import HttpResponse
 from engine import player
 from nba.models import Player, Injury
 from league.models import RosterList
+from league.context import get_context
 from trade_analyzer.fiveStarMap import evaluate_trade_differential
 from .utils.trade_stats import CATEGORY_LABELS, NotEnoughGames, side_baseline, build_results
 from .utils.filters import player_model_filter, roster_player_model_filter
@@ -37,7 +38,7 @@ def roster(request, r_id):
 
 def update_player(request):
     if request.method != "POST":
-        return redirect("roster_select")   # nothing to update;
+        return redirect("roster_select")   # nothing to update
 
     post = request.POST
     r_id = int(post.get("form_roster"))
@@ -112,10 +113,75 @@ def player_details(request, p_id):
     return render(request, "player_details.html", context)
 
 
+def find_players(names):
+    """Turn the names typed in the trade boxes into players.
+    Returns the players found and any names that didn't match anyone."""
+    players, unknown = [], []
+    for name in names:
+        player = Player.objects.filter(is_active=True, full_name__iexact=name).first()
+        if player is None:
+            unknown.append(name)
+        else:
+            players.append(player)
+    return players, unknown
+
+
+def trade_lists(request):
+    """The names each side of the trade suggests. By default both sides suggest every player.
+    The user can choose to only see their My Roster players, or one league manager's players."""
+    league = get_context(request)
+    everyone = Player.objects.filter(is_active=True).select_related("team").order_by("full_name")
+
+    # Player ids on my roster 
+    my_ids = []
+    for slot in league["roster"]:
+        if slot["player"]:
+            my_ids.append(slot["player"])
+
+    # Number each manager so the dropdown can send back which one was picked
+    managers = []
+    for i, manager in enumerate(league["managers"]):
+        managers.append({"value": str(i), "name": manager["name"], "players": manager["players"]})
+
+    # The choices come from picking a dropdown, or from the trade form after evaluating
+    if request.method == "POST":
+        give_from = request.POST.get("give_from", "")
+        trade_with = request.POST.get("trade_with", "")
+    else:
+        give_from = request.GET.get("give_from", "")
+        trade_with = request.GET.get("trade_with", "")
+
+    # You give: all players, or only My Roster
+    if give_from == "roster" and my_ids:
+        give_players = everyone.filter(id__in=my_ids)
+    else:
+        give_from = ""
+        give_players = everyone
+
+    # You get: all players, or only the picked manager's players
+    get_players = everyone
+    picked = None
+    for manager in managers:
+        if manager["value"] == trade_with:
+            picked = manager
+    if picked:
+        get_players = everyone.filter(id__in=picked["players"])
+    else:
+        trade_with = ""
+
+    return {
+        "give_players": give_players,
+        "get_players": get_players,
+        "has_roster": len(my_ids) > 0,
+        "give_from": give_from,
+        "managers": managers,
+        "trade_with": trade_with,
+    }
+
+
 def trade(request):
-    """Trade evaluator page: pick players on each side, then show the star ratings."""
+    """Trade evaluator page: type players on each side, then show the star ratings."""
     context = {
-        "players": Player.objects.filter(is_active=True).order_by("full_name"),
         "categories": CATEGORY_LABELS,
         "slots": range(MAX_PLAYERS_PER_SIDE),
         # Form defaults for a first visit.
@@ -125,17 +191,18 @@ def trade(request):
         "season_mode": "both",
         "last_n": "",
     }
+    context.update(trade_lists(request))
 
     if request.method == "POST":
-        # Read the form. Empty dropdowns come in as "", so skip them.
-        give_ids = [x for x in request.POST.getlist("give") if x]
-        get_ids = [x for x in request.POST.getlist("get") if x]
+        # Read the form. Empty boxes come in as "", so skip them.
+        give_names = [x.strip() for x in request.POST.getlist("give") if x.strip()]
+        get_names = [x.strip() for x in request.POST.getlist("get") if x.strip()]
         cats = [c for c in request.POST.getlist("categories") if c in CATEGORY_LABELS]
         cats = cats or list(CATEGORY_LABELS)  # no boxes checked means use all
         season_mode = request.POST.get("season_mode", "both")
         last_n = int(request.POST.get("last_n") or 0) or None
 
-        # Remember what the user picked so the form keeps it after submitting.
+        # Remember what the user typed so the form keeps it after submitting.
         context.update({
             "give_slots": request.POST.getlist("give"),
             "get_slots": request.POST.getlist("get"),
@@ -144,13 +211,17 @@ def trade(request):
             "last_n": request.POST.get("last_n", ""),
         })
 
-        if not give_ids or not get_ids:
+        give, unknown_give = find_players(give_names)
+        get, unknown_get = find_players(get_names)
+        unknown = unknown_give + unknown_get
+
+        if unknown:
+            context["error"] = f"We couldn't find a player named {', '.join(unknown)}. Pick a name from the list as you type."
+        elif not give or not get:
             context["error"] = "Pick at least one player on each side."
-        elif set(give_ids) & set(get_ids):
+        elif {p.id for p in give} & {p.id for p in get}:
             context["error"] = "The same player can't be on both sides."
         else:
-            give = list(Player.objects.filter(id__in=give_ids))
-            get = list(Player.objects.filter(id__in=get_ids))
             try:
                 # "You get" goes first, so a positive difference means the user gains.
                 result = evaluate_trade_differential(

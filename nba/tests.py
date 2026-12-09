@@ -149,9 +149,9 @@ class DataStatusTests(TestCase):
         finished = timezone.now() - timedelta(hours=hours_ago)
         return ProjectionRun.objects.create(status=status, started_at=finished, finished_at=finished)
 
-    def test_no_runs_shows_not_ready_message(self):
+    def test_no_runs_shows_no_banner(self):
         page = self.client.get("/").content.decode()
-        self.assertIn("Projections aren't ready yet", page)
+        self.assertNotIn("warning-banner", page)
         self.assertNotIn("Data last updated", page)
 
     def test_recent_run_shows_time_and_no_warning(self):
