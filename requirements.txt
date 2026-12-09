@@ -11,3 +11,4 @@ requests>=2.32
 
 django-htmx>=1.29.0
 plotly>=7.2.0
+scikit-learn>=1.9.1

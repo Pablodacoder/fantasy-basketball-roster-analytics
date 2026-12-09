@@ -1,8 +1,12 @@
 from django.shortcuts import get_object_or_404
 from nba.models import Player, BoxScore
 
+import numpy as np
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
+import plotly.express.colors as colors
+from sklearn.linear_model import LinearRegression
 
 from .seasons import seasons
 
@@ -17,8 +21,18 @@ column_names = {
                 'blk': "Blocks",
                 }
 
-def convert_box_scores_to_df(box_scores, columns):
-    names = [column_names.get(k) for k in columns]
+# Set colors to plotly's default
+stat_colors = {
+    "Minutes": colors.qualitative.Plotly[0],
+    "Points": colors.qualitative.Plotly[1],
+    "Rebounds": colors.qualitative.Plotly[2],
+    "Assists": colors.qualitative.Plotly[3],
+    "Steals": colors.qualitative.Plotly[4],
+    "Blocks": colors.qualitative.Plotly[5]
+}
+
+def convert_box_scores_to_df(box_scores, stats):
+    names = [column_names.get(k) for k in stats]
     
     box_score_df = pd.DataFrame(columns=names)
     if box_scores:
@@ -28,24 +42,74 @@ def convert_box_scores_to_df(box_scores, columns):
         box_score_df.columns = names # Renames columns
     return box_score_df
 
-def calc_stats(box_score_df: pd.DataFrame, columns):
+def calc_stats(box_score_df: pd.DataFrame, stats):
     score_df = pd.DataFrame(
         { 
-            "Average": box_score_df[columns].mean(axis=0).round(1),
+            "Average": box_score_df[stats].mean(axis=0).round(1),
         }
     )
     return score_df
 
-def create_plot(box_score_df, columns):
-    fig = px.line(box_score_df, 
-                    x='Date', 
-                    y=columns, 
-                    markers=True
-                )
+def predict_score(box_score_df, stats):
+    model = LinearRegression()
+    x = box_score_df.index.to_numpy().reshape(-1, 1)
     
-    fig.update_traces(
-        hovertemplate=None,
-    )
+    predictions = {}
+    for stat in stats:
+        y = box_score_df[stat]
+        model.fit(x, y)
+        
+        next = len(x) + 1
+        prediction = model.predict([[next]])
+        
+        # Ensures the prediction does not go below 0
+        predictions[stat] = np.max([prediction[0], 0]).round(2)
+    
+    return predictions
+
+def create_plot(box_score_df, stats, predictions=None):
+    fig = go.Figure()
+    
+    dates = box_score_df["Date"]
+    
+    for stat in stats:
+        # Historical data plot
+        fig.add_trace(go.Scatter( 
+            x=dates,
+            y=box_score_df[stat],
+            mode='lines+markers',
+            name=stat,
+            line=dict(color=stat_colors[stat]),
+            legendgroup=stat,
+            hovertemplate=f'{stat}: %{{y}}<extra></extra>',
+        ))
+        
+        if predictions is not None:
+            # Sets the predicted date to tomorrow
+            tomorrow = pd.Timestamp.today().normalize() + pd.Timedelta(days=1)
+            
+            # Prediction line
+            fig.add_trace(go.Scatter(
+                x=[dates.iloc[-1], tomorrow],
+                y=[box_score_df[stat].iloc[-1], predictions[stat]],
+                mode='lines',
+                line={"color":stat_colors[stat], "dash": "dash"},
+                legendgroup=stat,
+                hoverinfo='skip',
+                showlegend=False,
+            ))
+            
+            # Prediction marker
+            fig.add_trace(go.Scatter(
+                x=[tomorrow],
+                y=[predictions[stat]],
+                mode='markers',
+                name=f'{stat} Prediction',
+                marker={"color":stat_colors[stat]},
+                legendgroup=stat,
+                hovertemplate=f'{stat}: %{{y}}<extra></extra>',
+                showlegend=False,
+            ))
     
     # Calculates the earliest Monday
     first_date = pd.to_datetime(box_score_df["Date"]).min()
@@ -54,7 +118,7 @@ def create_plot(box_score_df, columns):
     # Starts the chart on a Monday
     fig.update_xaxes(
         tick0=monday,
-        dtick=(7 * 24 * 60 * 60 * 1000) # One week
+        dtick=(7 * 24 * 60 * 60 * 1000), # One week
     )
     
     fig.update_layout(
@@ -75,7 +139,9 @@ def create_pie(score_df):
     df = score_df.iloc[1:] # all rows except minutes
     column_names = list(score_df.index)[1:] # all row names except minutes
     fig = px.pie(df, values="Average", names=column_names,
-                    title="Stat Breakdown Per Game")
+                    title="Stat Breakdown Per Game",
+                    color=column_names,
+                    color_discrete_map=stat_colors)
     
     fig.update_traces(
         hovertemplate="%{label}: %{value} (%{percent})",
@@ -106,13 +172,17 @@ def get_player_details(p_id: int, season: str | None = None):
     
     # Convert to Dataframe for easier calculations
     box_score_df = convert_box_scores_to_df(box_scores, list(column_names))
-
-    # Creates plotly chart of the player's scores
-    plot_div = create_plot(box_score_df, list(column_names.values())[1:])
     
+    stats = list(column_names.values())[1:]
+
+    # Make a prediction of how the player will perform if viewing the current season
+    predictions = predict_score(box_score_df, stats) if season == "2026-2027" or season == None else None
+    
+    # Creates plotly chart of the player's scores
+    plot_div = create_plot(box_score_df, stats, predictions=predictions)
 
     # Gets the player's Totals, Median, Mean, Min, and Max scores for the season
-    score_df = calc_stats(box_score_df, list(column_names.values())[1:])
+    score_df = calc_stats(box_score_df, stats)
     
     pie_div = create_pie(score_df)
     
