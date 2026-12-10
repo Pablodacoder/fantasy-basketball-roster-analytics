@@ -4,10 +4,11 @@
 {% block title %}{{player.full_name}}{% endblock %}
 
 {% block content %}
-    <h1>Detailed stats for {{player.full_name}}</h1>
-    <a href="{% url 'search' %}">Back</a>
+    <h1>{{player.full_name}}</h1>
+    <h3>Team: {{player.team.name}}</h3>
+    <h3>Positions: {{ player.positions|join:", " }}</h3>
 
-    
+    <a href="{% url 'search' %}">Back</a>
 
     <form   hx-get="{% url 'player_details' player.id %}"
             hx-trigger="change"
