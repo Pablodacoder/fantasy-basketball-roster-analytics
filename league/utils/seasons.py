@@ -29,4 +29,7 @@ def get_seasons() -> dict[str, tuple[date, date]]:
     
     return date_ranges
 
+def current_season():
+    return next(iter(seasons))
+
 seasons = get_seasons()
